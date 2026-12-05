@@ -3010,4 +3010,45 @@ window.nextoolRefreshLinkStatus = nextoolRefreshLinkStatus;
 window.nextoolGenerateLinkCode = nextoolGenerateLinkCode;
 window.nextoolCopyLinkCode = nextoolCopyLinkCode;
 window.nextoolUnlinkAccount = nextoolUnlinkAccount;
+
+// Card "Versões anteriores do NexTool" (aba Manutenção): restaura um backup do atualizador. Delegado no
+// document porque a aba pode chegar por AJAX; textos e endpoint vêm dos data-* do card (renderizados no PHP).
+document.addEventListener('click', function (e) {
+   var btn = e.target.closest ? e.target.closest('.nextool-backup-restore-btn') : null;
+   if (!btn) return;
+   var card = btn.closest('#nextool-backups-card');
+   if (!card) return;
+   var backupId = btn.getAttribute('data-backup-id') || '';
+   if (!backupId) return;
+   var msg = (card.getAttribute('data-confirm') || '').replace('{version}', btn.getAttribute('data-backup-version') || '?');
+   var alertEl = card.querySelector('#nextool-backups-alert');
+   var original = btn.innerHTML;
+
+   var run = function () {
+      card.querySelectorAll('.nextool-backup-restore-btn').forEach(function (b) { b.disabled = true; });
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>' + card.getAttribute('data-restoring');
+      nextoolPostJson(card.getAttribute('data-endpoint'), { action: 'restore', backup_id: backupId })
+      .then(function (result) {
+         var data = result.data || {};
+         if (data.success) {
+            if (alertEl) { alertEl.className = 'alert alert-success mb-2'; alertEl.textContent = data.message || card.getAttribute('data-success'); }
+            setTimeout(function () { location.reload(); }, 3000);
+            return;
+         }
+         throw new Error(data.message || '');
+      })
+      .catch(function (err) {
+         if (alertEl) { alertEl.className = 'alert alert-danger mb-2'; alertEl.textContent = (err && err.message) || card.getAttribute('data-fail'); }
+         card.querySelectorAll('.nextool-backup-restore-btn').forEach(function (b) { b.disabled = false; });
+         btn.innerHTML = original;
+      });
+   };
+
+   // Sem o modal de confirmação na página, cai no confirm do navegador: restaurar nunca roda sem confirmar.
+   if (document.getElementById('nextool-confirm-modal')) {
+      nextoolShowConfirm(msg, run);
+   } else if (window.confirm(msg)) {
+      run();
+   }
+});
 </script>

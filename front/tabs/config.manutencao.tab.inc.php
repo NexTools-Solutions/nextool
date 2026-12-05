@@ -261,6 +261,67 @@ declare(strict_types=1);
    </div>
    <?php endif; ?>
 
+   <?php if (PluginNextoolPermissionManager::canApplyCoreUpdate()): ?>
+   <?php
+      // Versões anteriores do NexTool: os backups que o atualizador guarda antes de aplicar uma versão nova.
+      // Até a 6.67.0 a lista só aparecia no popup "Atualização Disponível", que só abre quando existe versão
+      // nova: na última versão não havia como voltar pela tela, e o zip manual de versão anterior à 6.67.0
+      // não lê o segredo cifrado (401). O restore pelo atualizador devolve o segredo em claro antes de trocar
+      // o código (PluginNextoolConfig::prepareSecretForRestoredCode). Mesmo endpoint e mesmo bit do servidor
+      // (ajax/core_update.php, action=restore, "Aplicar atualização"); o clique é tratado pelo script global
+      // (config.form.scripts.inc.php), porque a aba pode chegar por AJAX e script embutido não executa.
+      require_once NEXTOOL_PHP_DIR . '/inc/coreupdater.class.php';
+      $nextoolBackupList = (new PluginNextoolCoreUpdater())->listBackups();
+      $nextoolBackups = is_array($nextoolBackupList['data']['backups'] ?? null) ? $nextoolBackupList['data']['backups'] : [];
+   ?>
+   <div class="card shadow-sm nextool-tab-card mt-3" id="nextool-backups-card"
+        data-endpoint="<?php echo PluginNextoolCompat::escape(PluginNextoolCompat::webDir() . '/ajax/core_update.php'); ?>"
+        data-confirm="<?php echo PluginNextoolCompat::escape(__('Restaurar o plugin para a versão {version}? Um backup da versão atual será criado antes da restauração.', 'nextool')); ?>"
+        data-restoring="<?php echo PluginNextoolCompat::escape(__('Restaurando...', 'nextool')); ?>"
+        data-success="<?php echo PluginNextoolCompat::escape(__('Restauração concluída. Recarregando...', 'nextool')); ?>"
+        data-fail="<?php echo PluginNextoolCompat::escape(__('Falha ao restaurar. Consulte os logs.', 'nextool')); ?>">
+      <div class="card-header mb-3 pt-2 border-top rounded-0">
+         <h4 class="card-title ms-5 mb-0">
+            <div class="ribbon ribbon-bookmark ribbon-top ribbon-start bg-orange s-1">
+               <i class="fs-2x ti ti-history"></i>
+            </div>
+            <span><?php echo __('Versões anteriores do NexTool', 'nextool'); ?></span>
+         </h4>
+      </div>
+      <div class="card-body pt-0">
+         <p class="text-muted mb-3">
+            <?php echo __('Antes de aplicar uma versão nova, o NexTool guarda uma cópia da versão instalada. Se uma atualização causar problemas, restaure uma delas aqui: a licença, os módulos e os dados continuam como estão.', 'nextool'); ?>
+         </p>
+         <?php if ($nextoolBackups === []): ?>
+            <p class="mb-0" id="nextool-backups-empty"><?php echo __('Nenhuma versão anterior guardada neste GLPI. A primeira cópia é feita na próxima atualização pelo NexTool.', 'nextool'); ?></p>
+         <?php else: ?>
+            <div class="alert d-none mb-2" role="alert" id="nextool-backups-alert"></div>
+            <?php foreach ($nextoolBackups as $nextoolBackupIdx => $nextoolBackup): ?>
+               <?php
+                  $nextoolBackupVersion = (string) ($nextoolBackup['version'] ?? '?');
+                  $nextoolBackupTs = strtotime((string) ($nextoolBackup['created_at'] ?? ''));
+                  $nextoolBackupWhen = $nextoolBackupTs !== false ? Html::convDateTime(date('Y-m-d H:i:s', $nextoolBackupTs)) : '?';
+               ?>
+               <div class="d-flex align-items-center justify-content-between gap-2 p-2 rounded border mb-1 nextool-backup-row">
+                  <div>
+                     <span class="badge bg-secondary text-white me-1">v<?php echo PluginNextoolCompat::escape($nextoolBackupVersion); ?></span>
+                     <span class="small text-muted"><?php echo PluginNextoolCompat::escape((string) $nextoolBackupWhen); ?></span>
+                     <?php if ($nextoolBackupIdx === 0): ?>
+                        <span class="badge bg-azure text-white ms-1"><?php echo __('mais recente', 'nextool'); ?></span>
+                     <?php endif; ?>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-outline-warning text-nowrap nextool-backup-restore-btn"
+                          data-backup-id="<?php echo PluginNextoolCompat::escape((string) ($nextoolBackup['backup_id'] ?? '')); ?>"
+                          data-backup-version="<?php echo PluginNextoolCompat::escape($nextoolBackupVersion); ?>">
+                     <i class="ti ti-history me-1"></i><?php echo __('Restaurar', 'nextool'); ?>
+                  </button>
+               </div>
+            <?php endforeach; ?>
+         <?php endif; ?>
+      </div>
+   </div>
+   <?php endif; ?>
+
    <?php
       // #160: escolha do comportamento na DESINSTALAÇÃO da base. O modal do core não é
       // interceptável, então a intenção é persistida aqui e lida pelo hook de uninstall.

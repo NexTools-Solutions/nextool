@@ -830,7 +830,10 @@ function _plugin_nextool_build_menus($menu) {
    $hasGlobalAdmin       = PluginNextoolPermissionManager::hasGlobalAdminAccess();
 
    // Se o perfil não tem nenhuma permissão no NexTool, não exibir menu
-   if (!$canViewModulesGlobal && !$canAccessAdmin && !$canViewAnyMod && !$hasGlobalAdmin) {
+   // canViewCatalog: quem só tem bit de administração de ciclo de vida (ex.: Ativar/Desativar) opera
+   // pelo catálogo e precisa do item "Módulos", mesmo sem a máscara de visualização de módulo algum.
+   if (!$canViewModulesGlobal && !$canAccessAdmin && !$canViewAnyMod && !$hasGlobalAdmin
+       && !PluginNextoolPermissionManager::canViewCatalog()) {
       return $menu;
    }
 
@@ -849,13 +852,18 @@ function _plugin_nextool_build_menus($menu) {
    // PluginNextoolMainConfig::canView() (acesso a algum módulo OU qualquer bit do bloco base), que o
    // retorno antecipado acima já garantiu. Até a 6.61.1 a entrada pedia acesso a algum módulo: um perfil
    // só com "Ver licença" ou "Ver logs" podia abrir a página pelo endereço, mas ficava sem o menu.
-   $nextoolsItem['content']['modulos'] = [
-      'title' => __('Módulos', 'nextool'),
-      'page'  => $configBase . '&forcetab=PluginNextoolMainConfig$1',
-      'icon'  => 'ti ti-puzzle',
-   ];
-   // Link do "NexTool" no breadcrumb (sem default o core usava /front/central.php).
-   $nextoolsItem['default'] = $nextoolsItem['content']['modulos']['page'];
+   // Desde a pós-6.67.0 a régua é a da página (canViewCatalog): bit da base ou administração de algum
+   // módulo. Quem só USA módulos (ex.: "Ver as minhas notificações") não recebe o item nem a página,
+   // e o menu NexTool fica só com as páginas próprias dos módulos que ele usa.
+   if (PluginNextoolPermissionManager::canViewCatalog()) {
+      $nextoolsItem['content']['modulos'] = [
+         'title' => __('Módulos', 'nextool'),
+         'page'  => $configBase . '&forcetab=PluginNextoolMainConfig$1',
+         'icon'  => 'ti ti-puzzle',
+      ];
+      // Link do "NexTool" no breadcrumb (sem default o core usava /front/central.php).
+      $nextoolsItem['default'] = $nextoolsItem['content']['modulos']['page'];
+   }
 
    // Subitens admin removidos do menu principal - acessíveis apenas via abas internas
 
@@ -941,6 +949,15 @@ function _plugin_nextool_build_menus($menu) {
    // "Módulos" primeiro; os demais (abas de módulo, páginas próprias e classes de menu) em ordem
    // alfabética do nome EXIBIDO, no idioma do usuário (nextool-dev#296).
    $nextoolsItem['content'] = plugin_nextool_menu_sort_content($nextoolsItem['content'], ['modulos']);
+   // Sem o item "Módulos" (perfil que só usa módulos), o "NexTool" do breadcrumb leva à primeira página.
+   if (empty($nextoolsItem['default'])) {
+      foreach ($nextoolsItem['content'] as $entry) {
+         if (!empty($entry['page'])) {
+            $nextoolsItem['default'] = $entry['page'];
+            break;
+         }
+      }
+   }
 
    // Só inserir "Nextools" se tem conteúdo (perfil pode não ter nenhuma permissão)
    if (!empty($nextoolsItem['content'])) {

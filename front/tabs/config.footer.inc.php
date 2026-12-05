@@ -23,6 +23,9 @@ require_once NEXTOOL_PHP_DIR . '/inc/compat.class.php';
 $nextoolFooterEsc   = static fn($v): string => (string) PluginNextoolCompat::escape((string) $v);
 // Atalho das licenças: mesmo bit da aba Licenciamento ("Ver licença").
 $nextoolFooterAdmin = PluginNextoolPermissionManager::canViewLicense();
+// Atalho do catálogo: a mesma porta do item "Módulos" do menu (o rodapé também aparece nas páginas dos
+// módulos, abertas por quem só os usa).
+$nextoolFooterCatalog = PluginNextoolPermissionManager::canViewCatalog();
 $nextoolFooterWeb   = PluginNextoolCompat::webDir() . '/front/nextoolconfig.form.php?id=1&forcetab=';
 ?>
 <?php // Sem a classe `small` no bloco: o GLPI 10 tem `#page .small { width: 1% }`, que espremia o rodapé numa
@@ -35,8 +38,10 @@ $nextoolFooterWeb   = PluginNextoolCompat::webDir() . '/front/nextoolconfig.form
       <?php if ($nextoolFooterAdmin): ?>
       <a href="<?php echo $nextoolFooterEsc($nextoolFooterWeb . rawurlencode('PluginNextoolMainConfig$3')); ?>" class="text-decoration-underline"><?php echo __('Minhas licenças', 'nextool'); ?></a> ·
       <?php endif; ?>
-      <a href="<?php echo $nextoolFooterEsc($nextoolFooterWeb . rawurlencode('PluginNextoolMainConfig$1')); ?>" class="text-decoration-underline"><?php echo __('Módulos', 'nextool'); ?></a>
-      · <a href="<?php echo $nextoolFooterEsc(NEXTOOL_RELEASES_URL); ?>" target="_blank" rel="noopener" class="text-decoration-underline">Releases</a>
+      <?php if ($nextoolFooterCatalog): ?>
+      <a href="<?php echo $nextoolFooterEsc($nextoolFooterWeb . rawurlencode('PluginNextoolMainConfig$1')); ?>" class="text-decoration-underline"><?php echo __('Módulos', 'nextool'); ?></a> ·
+      <?php endif; ?>
+      <a href="<?php echo $nextoolFooterEsc(NEXTOOL_RELEASES_URL); ?>" target="_blank" rel="noopener" class="text-decoration-underline">Releases</a>
       · <a href="<?php echo $nextoolFooterEsc(NEXTOOL_TERMS_URL); ?>" target="_blank" rel="noopener" class="text-decoration-underline"><?php echo __('Termos de uso', 'nextool'); ?></a>
       · <?php echo sprintf(__('Desenvolvido por %s', 'nextool'),
             '<a href="' . $nextoolFooterEsc(NEXTOOL_AUTHOR_URL) . '" target="_blank" rel="noopener" class="text-decoration-underline">' . $nextoolFooterEsc(NEXTOOL_AUTHOR_NAME) . '</a>'

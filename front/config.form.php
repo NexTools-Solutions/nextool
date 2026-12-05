@@ -31,7 +31,8 @@ if ($nextoolConfigFormDirect) {
    }
    Session::checkLoginUser();
    require_once NEXTOOL_PHP_DIR . '/inc/permissionmanager.class.php';
-   if (!PluginNextoolPermissionManager::canViewAnyModule() && !PluginNextoolPermissionManager::canAccessAdminTabs()) {
+   // Mesma porta da página base (PluginNextoolMainConfig::canView): bit de uso não abre o catálogo.
+   if (!PluginNextoolPermissionManager::canViewCatalog()) {
       PluginNextoolCompat::rightError();
    }
 }
@@ -47,7 +48,9 @@ $canManageModules   = PluginNextoolPermissionManager::canManageModules();
 $canPurgeModules    = PluginNextoolPermissionManager::canPurgeModuleData();
 $canViewAdminTabs   = PluginNextoolPermissionManager::canAccessAdminTabs();
 $canManageAdminTabs = PluginNextoolPermissionManager::canManageAdminTabs();
-$canViewAnyModule   = PluginNextoolPermissionManager::canViewAnyModule();
+// Guia Módulos (catálogo): bit da base ou administração de algum módulo, nunca só uso. O nome da
+// variável ficou por compatibilidade com os includes das guias (config.modules.tab.inc.php).
+$canViewAnyModule   = PluginNextoolPermissionManager::canViewCatalog();
 // Um gate por bit do direito base (PERMISSIONS.md § 2.1): os MESMOS helpers do servidor
 // (ajax/core_update.php, front/config.save.php, PluginNextoolEventLog::canView).
 $canViewLicense     = PluginNextoolPermissionManager::canViewLicense();
@@ -345,7 +348,8 @@ foreach ($allModuleKeys as $moduleKey) {
          }
       }
    }
-   $moduleCanView = PluginNextoolPermissionManager::canViewModule($moduleKey);
+   // Card só para quem administra o módulo (algum bit de administração); quem só usa não o vê.
+   $moduleCanView = PluginNextoolPermissionManager::canSeeModuleInCatalog($moduleKey);
    if (!$moduleCanView) {
       continue;
    }

@@ -48,9 +48,12 @@ trait PluginNextoolMainConfigBody {
    // Para perfis customizados com permissões granulares do plugin, os métodos
    // can*() abaixo delegam ao PermissionManager - caso contrário CommonDBTM::can()
    // exigiria config/READ e bloquearia qualquer perfil não-admin no display().
+   // Porta da tela do plugin base: bit da base ou administração de algum módulo (canViewCatalog), ou
+   // uma guia de configuração de módulo que mora DENTRO desta página (módulo sem página própria).
+   // Bit de uso não abre: até a 6.67.0 bastava a máscara de visualização de qualquer módulo.
    public static function canView(): bool {
-      return PluginNextoolPermissionManager::canViewAnyModule()
-          || PluginNextoolPermissionManager::canAccessAdminTabs();
+      return PluginNextoolPermissionManager::canViewCatalog()
+          || self::getModuleConfigTabs() !== [];
    }
 
    public static function canCreate(): bool {
@@ -265,6 +268,14 @@ trait PluginNextoolMainConfigBody {
 
       // Oferta == conteúdo (PERMISSIONS.md § 7): Licenciamento e Logs têm bit próprio no direito
       // base; sem ele a guia não é oferecida (o conteúdo também recusa, em config.form.php).
+      if (!PluginNextoolPermissionManager::canViewCatalog()) {
+         unset($tabs[1]);
+      }
+      // Novidades, Serviços, Manutenção e Sobre: o conteúdo pede algum bit do direito base
+      // (config.form.php, $canViewAdminTabs); sem ele a guia abria só com "Sem permissão".
+      if (!PluginNextoolPermissionManager::canAccessAdminTabs()) {
+         unset($tabs[4], $tabs[self::TAB_SERVICOS], $tabs[self::TAB_MANUTENCAO], $tabs[self::TAB_SOBRE]);
+      }
       if (!PluginNextoolPermissionManager::canViewLicense()) {
          unset($tabs[3]);
       }

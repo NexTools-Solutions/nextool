@@ -23,7 +23,7 @@ Session::checkLoginUser();
 require_once NEXTOOL_PHP_DIR . '/inc/permissionmanager.class.php';
 require_once NEXTOOL_PHP_DIR . '/inc/nextoolmainconfig.class.php';
 
-if (!PluginNextoolPermissionManager::canViewAnyModule() && !PluginNextoolPermissionManager::canAccessAdminTabs()) {
+if (!PluginNextoolMainConfig::canView()) {
    Session::addMessageAfterRedirect(__('Você não tem permissão para acessar a configuração do NexTool.', 'nextool'), false, ERROR);
    Html::back();
    exit;

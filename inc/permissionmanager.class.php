@@ -262,6 +262,55 @@ class PluginNextoolPermissionManager {
       return false;
    }
 
+   /**
+    * Bits de ADMINISTRAÇÃO de um módulo: o bloco fixo (CONFIGURE..PURGE_DATA) mais os próprios que ele
+    * declara em getModuleAdminRights(). Os de uso (ACCESS, 1<<10..1<<19 de uso) ficam de fora.
+    */
+   public static function moduleAdminMask(string $moduleKey): int {
+      $mask = self::CONFIGURE | self::MANAGE_ITEMS | self::TOGGLE | self::MOD_UPDATE
+         | self::UNINSTALL | self::VIEW_LOGS | self::PURGE_DATA;
+      foreach (self::moduleDeclaredAdminBits($moduleKey) as $bit) {
+         $mask |= (int) $bit;
+      }
+      return $mask;
+   }
+
+   /**
+    * O card do módulo aparece no catálogo da base (NexTool > Módulos)? Só com bit de administração
+    * do módulo. Bit de uso não leva ao catálogo: até a 6.67.0 a régua era a máscara de visualização
+    * (padrão ACCESS, que na maioria dos módulos é uso), e quem só usava um módulo via o card como
+    * "Somente visualização" e, por ele, a tela do plugin.
+    */
+   public static function canSeeModuleInCatalog(string $moduleKey): bool {
+      if (self::isHelpdeskInterface()) {
+         return false;
+      }
+      if (self::hasGlobalAdminAccess()) {
+         return true;
+      }
+      return self::haveModuleRight($moduleKey, self::moduleAdminMask($moduleKey));
+   }
+
+   /**
+    * Porta da tela do plugin base (página de configuração do NexTool e item "Módulos" do menu):
+    * algum bit do direito base ou administração de algum módulo. As páginas próprias dos módulos
+    * (menu NexTool > <módulo>) seguem os gates de cada módulo e não passam por aqui.
+    */
+   public static function canViewCatalog(): bool {
+      if (self::isHelpdeskInterface()) {
+         return false;
+      }
+      if (self::hasGlobalAdminAccess() || self::canBaseAny()) {
+         return true;
+      }
+      foreach (self::getModuleKeysFromDatabase() as $moduleKey) {
+         if (self::haveModuleRight($moduleKey, self::moduleAdminMask($moduleKey))) {
+            return true;
+         }
+      }
+      return false;
+   }
+
    // =====================================================================
    // SHIMS de compatibilidade (Fase B migra os modulos para canUse/canAdmin)
    // =====================================================================
