@@ -1121,10 +1121,8 @@ class PluginNextoolDistributionClient {
       $clientIdentifier = (string) $enroll['environment_id'];
       PluginNextoolConfig::setClientIdentifier($clientIdentifier);
       $dist = PluginNextoolConfig::getDistributionSettings();
-      Config::setConfigurationValues('plugin:nextool_distribution', array_merge($dist, [
-         'client_identifier' => $clientIdentifier,
-         'client_secret'     => $enroll['client_secret'],
-      ]));
+      // O segredo mora só no provisionamento, cifrado (#305).
+      PluginNextoolConfig::saveDistributionValues(array_merge($dist, ['client_identifier' => $clientIdentifier]));
       PluginNextoolConfig::setProvisioning($clientIdentifier, (string) $enroll['client_secret']);
       if (class_exists('PluginNextoolConfigAudit')) {
          PluginNextoolConfigAudit::log([

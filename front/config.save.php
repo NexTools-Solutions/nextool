@@ -97,9 +97,9 @@ function plugin_nextool_bootstrap_hmac_if_needed(array $distributionSettings, bo
       // Persiste a identidade cunhada: main_configs + context distribution + provisioning resiliente.
       PluginNextoolConfig::setClientIdentifier($clientIdentifier);
       $distributionSettings['client_identifier'] = $clientIdentifier;
-      Config::setConfigurationValues('plugin:nextool_distribution', array_merge($distributionSettings, [
+      // O segredo mora só no provisionamento, cifrado (#305).
+      PluginNextoolConfig::saveDistributionValues(array_merge($distributionSettings, [
          'client_identifier' => $clientIdentifier,
-         'client_secret'     => $enroll['client_secret'],
       ]));
       PluginNextoolConfig::setProvisioning($clientIdentifier, $enroll['client_secret']);
 
@@ -140,6 +140,23 @@ function plugin_nextool_bootstrap_hmac_if_needed(array $distributionSettings, bo
          'client_identifier' => $clientIdentifier,
          'error'             => null,
          'error_message'     => null,
+         'http_code'         => 0,
+         'retry_after'       => null,
+      ];
+   }
+
+   // Segredo gravado que não abre (glpicrypt.key trocado): o ambiente TEM segredo. O bootstrap pode devolver
+   // identidade NOVA (re-enroll de órfão) e a licença ficaria na antiga. Para e explica (#305).
+   if (PluginNextoolConfig::isSecretUnreadable()) {
+      return [
+         'attempted'         => true,
+         'success'           => false,
+         'reused_secret'     => false,
+         'reenrolled'        => false,
+         'settings'          => $distributionSettings,
+         'client_identifier' => $clientIdentifier,
+         'error'             => 'secret_unreadable',
+         'error_message'     => PluginNextoolConfig::unreadableSecretMessage(),
          'http_code'         => 0,
          'retry_after'       => null,
       ];
@@ -207,11 +224,7 @@ function plugin_nextool_bootstrap_hmac_if_needed(array $distributionSettings, bo
       ];
    }
 
-   Config::setConfigurationValues('plugin:nextool_distribution', array_merge($distributionSettings, [
-      'client_secret' => $result['secret'],
-   ]));
-
-   // Persiste o vínculo de provisionamento no context que sobrevive ao uninstall.
+   // Persiste o vínculo de provisionamento no context que sobrevive ao uninstall (único lugar do segredo, #305).
    PluginNextoolConfig::setProvisioning(
       (string) ($distributionSettings['client_identifier'] ?? ''),
       (string) $result['secret']
@@ -294,13 +307,8 @@ if ($action === 'unlink_environment') {
    $distributionSettings = PluginNextoolConfig::getDistributionSettings();
    $clientIdentifier = trim((string)($distributionSettings['client_identifier'] ?? ''));
 
-   PluginNextoolConfig::clearProvisioning();
-   // Também limpa o segredo no context de distribuição (mantém base_url/identifier).
-   $distValues = Config::getConfigurationValues('plugin:nextool_distribution');
-   if (isset($distValues['client_secret'])) {
-      unset($distValues['client_secret']);
-      Config::setConfigurationValues('plugin:nextool_distribution', $distValues);
-   }
+   // Provisionamento inteiro e a cópia legada da distribuição (mantém base_url/identifier).
+   PluginNextoolConfig::forgetSecret();
 
    PluginNextoolConfigAudit::log([
       'section' => 'distribution',

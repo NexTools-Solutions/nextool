@@ -201,6 +201,10 @@ declare(strict_types=1);
                      $nxChave = '<span class="text-muted">' . $nxLicEsc(__('Aguardando o código do ambiente.', 'nextool')) . '</span>';
                   } elseif ($distributionClientSecret !== '') {
                      $nxChave = '<span class="badge text-white bg-success"><i class="ti ti-shield-check me-1"></i>' . $nxLicEsc(__('Chave provisionada', 'nextool')) . '</span>';
+                  } elseif (PluginNextoolConfig::isSecretUnreadable()) {
+                     // Gravada e cifrada, mas não abre com o glpicrypt.key atual (#305): não é "sem chave".
+                     $nxChave = '<span class="badge text-white bg-danger me-2"><i class="ti ti-lock-x me-1"></i>' . $nxLicEsc(__('Chave ilegível', 'nextool')) . '</span>'
+                        . '<span class="text-muted small">' . $nxLicEsc(PluginNextoolConfig::unreadableSecretMessage()) . '</span>';
                   } else {
                      $nxChave = '<span class="badge bg-secondary text-white me-2">' . $nxLicEsc(__('Sem chave', 'nextool')) . '</span>'
                         . '<span class="text-muted small">' . $nxLicEsc(__('É gerada sozinha na próxima sincronização.', 'nextool')) . '</span>';

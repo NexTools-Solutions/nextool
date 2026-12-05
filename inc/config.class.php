@@ -234,8 +234,214 @@ trait PluginNextoolConfigBody {
       $values = Config::getConfigurationValues(self::PROVISIONING_CONTEXT);
       return [
          'client_identifier' => isset($values['client_identifier']) ? trim((string)$values['client_identifier']) : '',
-         'client_secret'     => isset($values['client_secret']) ? trim((string)$values['client_secret']) : '',
+         'client_secret'     => self::openSecret((string) ($values['client_secret'] ?? '')),
       ];
+   }
+
+   /*
+    * Segredo HMAC do ambiente em repouso (nextool-dev#305, auditoria ME-14).
+    *
+    * Mora num lugar só: `client_secret` do contexto de provisionamento, cifrado pelo SecretVault (chave da
+    * instância, `glpicrypt.key`, que sobrevive ao uninstall do plugin como o próprio contexto). O contexto de
+    * distribuição não guarda mais cópia. A gravação vai direto na tabela: pelo `Config` do core, cada troca
+    * entrava no histórico (`glpi_logs`) com o valor antigo e o novo em claro.
+    *
+    * Leitura tolerante: valor sem a marca do vault é legado em claro e vale como está (ambiente que ainda não
+    * passou pela migração do install/upgrade).
+    */
+
+   /** Valor gravado -> segredo pronto para assinar. Cifrado que não abre vira '' (o vault registra o aviso). */
+   private static function openSecret(string $stored): string {
+      $stored = trim($stored);
+      if ($stored === '') {
+         return '';
+      }
+      require_once NEXTOOL_PHP_DIR . '/inc/secretvault.class.php';
+      return trim(PluginNextoolSecretVault::decrypt($stored));
+   }
+
+   /** Valor cru de `client_secret` num contexto, sem decifrar. */
+   private static function rawStoredSecret(string $context): string {
+      $values = Config::getConfigurationValues($context, ['client_secret']);
+      return trim((string) ($values['client_secret'] ?? ''));
+   }
+
+   /**
+    * Grava o segredo cifrado no provisionamento, sem passar pelo histórico do core.
+    *
+    * Exceção consciente ao fail-secure do vault: se a cifra falhar (GLPIKey indisponível), grava em claro e
+    * registra. O servidor já entregou ESTE segredo; descartá-lo deixaria o ambiente sem identidade e, no
+    * próximo vínculo, uma identidade nova seria cunhada (a licença ficaria na antiga). A próxima migração cifra.
+    *
+    * @return bool true se gravou cifrado
+    */
+   private static function writeProvisioningSecret(string $plain): bool {
+      global $DB;
+      $plain = trim($plain);
+      if ($plain === '') {
+         return false;
+      }
+      require_once NEXTOOL_PHP_DIR . '/inc/secretvault.class.php';
+      require_once NEXTOOL_PHP_DIR . '/inc/dbcompat.class.php';
+      $stored = PluginNextoolSecretVault::encrypt($plain);
+      if ($stored === '') {
+         Toolbox::logInFile('plugin_nextool',
+            "[SECURITY] segredo do ambiente gravado SEM cifra (chave da instância indisponível); a próxima atualização cifra\n");
+         $stored = $plain;
+      }
+      $DB->updateOrInsert(
+         'glpi_configs',
+         PluginNextoolDbCompat::row(['value' => $stored]),
+         ['context' => self::PROVISIONING_CONTEXT, 'name' => 'client_secret']
+      );
+      return $stored !== $plain;
+   }
+
+   /** Apaga o `client_secret` de um contexto sem passar pelo histórico do core (que gravaria o valor apagado). */
+   private static function deleteStoredSecret(string $context): void {
+      global $DB;
+      $DB->delete('glpi_configs', ['context' => $context, 'name' => 'client_secret']);
+   }
+
+   /**
+    * Há segredo gravado que não abre com a chave atual da instância? Acontece quando o `glpicrypt.key` foi
+    * trocado (security:change_key) sem a re-cifra do NexTool, ou num banco restaurado em outro servidor sem a
+    * chave. Nesse estado o ambiente TEM identidade: quem cunha identidade nova (vínculo, bootstrap) deve parar,
+    * ou a licença fica presa à identidade antiga.
+    */
+   public static function isSecretUnreadable(): bool {
+      require_once NEXTOOL_PHP_DIR . '/inc/secretvault.class.php';
+      foreach ([self::PROVISIONING_CONTEXT, 'plugin:nextool_distribution'] as $context) {
+         $raw = self::rawStoredSecret($context);
+         if ($raw !== '' && (!PluginNextoolSecretVault::isEncrypted($raw) || self::openSecret($raw) !== '')) {
+            return false; // há uma cópia que abre
+         }
+      }
+      foreach ([self::PROVISIONING_CONTEXT, 'plugin:nextool_distribution'] as $context) {
+         if (PluginNextoolSecretVault::isEncrypted(self::rawStoredSecret($context))) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   /** Mensagem para quem parou por `isSecretUnreadable()`. */
+   public static function unreadableSecretMessage(): string {
+      return __('O segredo de comunicação deste ambiente não abre com a chave de segurança atual do GLPI (arquivo glpicrypt.key trocado ou ausente). Para não criar uma identidade nova e perder o vínculo da licença, nada foi feito. Restaure o glpicrypt.key anterior, ou rode no servidor: php bin/console plugins:nextool:secrets:rekey --old-key-file=/caminho/da/copia --apply. Sem cópia da chave anterior, peça ao suporte NexTool para liberar o reprovisionamento do ambiente e use Apagar segredo de comunicação, na aba Manutenção.', 'nextool');
+   }
+
+   /**
+    * Restauração para uma versão da base anterior ao #305 (CoreUpdater::restore): o código antigo lê o
+    * `client_secret` cru e assinaria com o texto cifrado (401 em tudo). Se o `config.class.php` restaurado não
+    * conhece a cifra, o segredo volta em claro para ele, como aquela versão o guardava. Atualizar de novo cifra
+    * pela migração do install.
+    *
+    * @return bool true se devolveu em claro
+    */
+   public static function prepareSecretForRestoredCode(string $pluginPath): bool {
+      global $DB;
+      $restoredConfig = @file_get_contents(rtrim($pluginPath, '/') . '/inc/config.class.php');
+      if (!is_string($restoredConfig) || $restoredConfig === '' || strpos($restoredConfig, 'function openSecret') !== false) {
+         return false;
+      }
+      require_once NEXTOOL_PHP_DIR . '/inc/secretvault.class.php';
+      require_once NEXTOOL_PHP_DIR . '/inc/dbcompat.class.php';
+      $raw = self::rawStoredSecret(self::PROVISIONING_CONTEXT);
+      $plain = self::openSecret($raw);
+      if (!PluginNextoolSecretVault::isEncrypted($raw) || $plain === '') {
+         return false;
+      }
+      $DB->update(
+         'glpi_configs',
+         PluginNextoolDbCompat::row(['value' => $plain]),
+         ['context' => self::PROVISIONING_CONTEXT, 'name' => 'client_secret']
+      );
+      Toolbox::logInFile('plugin_nextool',
+         "[SECURITY] versão restaurada não lê o segredo cifrado: devolvido em claro; a próxima atualização cifra de novo\n");
+      return true;
+   }
+
+   /**
+    * Grava o contexto de distribuição. Nunca leva o segredo: ele mora só no provisionamento (#305). Quem monta
+    * o array a partir de `getDistributionSettings()` recebe o segredo decifrado e, sem este filtro, o
+    * devolveria em claro ao banco.
+    */
+   public static function saveDistributionValues(array $values): void {
+      unset($values['client_secret']);
+      if ($values !== []) {
+         Config::setConfigurationValues('plugin:nextool_distribution', $values);
+      }
+   }
+
+   /**
+    * Migração do segredo em repouso (#305). Idempotente; roda no install e no upgrade.
+    *
+    *  1. O provisionamento recebe o segredo (de si mesmo, se em claro; senão da cópia legível da distribuição).
+    *  2. Com o provisionamento legível, a cópia da distribuição sai.
+    *  3. O histórico do core (`glpi_logs`) que guardava o segredo em claro é mascarado; a linha fica (data,
+    *     autor), só o valor some.
+    *
+    * Nada é apagado sem uma cópia que abra no provisionamento. Segundo passe: nada muda.
+    *
+    * @return list<string> o que foi feito (para o log do install)
+    */
+   public static function migrateSecretAtRest(): array {
+      global $DB;
+      require_once NEXTOOL_PHP_DIR . '/inc/secretvault.class.php';
+      $feito = [];
+
+      $provRaw   = self::rawStoredSecret(self::PROVISIONING_CONTEXT);
+      $provPlain = self::openSecret($provRaw);
+      $distRaw   = self::rawStoredSecret('plugin:nextool_distribution');
+      $distPlain = self::openSecret($distRaw);
+
+      if ($provPlain !== '' && !PluginNextoolSecretVault::isEncrypted($provRaw)) {
+         $feito[] = self::writeProvisioningSecret($provPlain)
+            ? 'segredo do provisionamento cifrado'
+            : 'segredo do provisionamento NÃO cifrado (chave da instância indisponível)';
+      } elseif ($provPlain === '' && $distPlain !== '') {
+         // Provisionamento vazio (ambiente antigo) ou ilegível: a cópia da distribuição o refaz.
+         $identifier = self::getProvisioning()['client_identifier'];
+         if ($identifier === '') {
+            $dist = Config::getConfigurationValues('plugin:nextool_distribution', ['client_identifier']);
+            $identifier = trim((string) ($dist['client_identifier'] ?? ''));
+         }
+         if ($identifier === '') {
+            $identifier = trim((string) (self::getConfig()['client_identifier'] ?? ''));
+         }
+         if ($identifier !== '') {
+            self::setProvisioning($identifier, $distPlain);
+            $feito[] = 'provisionamento refeito a partir da distribuição';
+         }
+      }
+
+      if ($distRaw !== '' && self::openSecret(self::rawStoredSecret(self::PROVISIONING_CONTEXT)) !== '') {
+         self::deleteStoredSecret('plugin:nextool_distribution');
+         $feito[] = 'cópia da distribuição removida';
+      }
+
+      if ($DB->tableExists('glpi_logs')) {
+         require_once NEXTOOL_PHP_DIR . '/inc/dbcompat.class.php';
+         $mascarados = 0;
+         foreach ([self::PROVISIONING_CONTEXT, 'plugin:nextool_distribution'] as $context) {
+            $mascara = 'client_secret (' . $context . ') ********';
+            $DB->update(
+               'glpi_logs',
+               PluginNextoolDbCompat::row(['old_value' => $mascara, 'new_value' => '********']),
+               [
+                  'itemtype'  => 'Config',
+                  'old_value' => ['LIKE', 'client_secret (' . $context . ')%'],
+                  'NOT'       => ['old_value' => $mascara, 'new_value' => '********'],
+               ]
+            );
+            $mascarados += (int) $DB->affectedRows();
+         }
+         if ($mascarados > 0) {
+            $feito[] = sprintf('%d registro(s) do histórico mascarado(s)', $mascarados);
+         }
+      }
+
+      return $feito;
    }
 
    /**
@@ -413,20 +619,15 @@ trait PluginNextoolConfigBody {
    public static function setProvisioning(string $clientIdentifier, string $clientSecret): void {
       $clientIdentifier = trim($clientIdentifier);
       $clientSecret     = trim($clientSecret);
-      $current = Config::getConfigurationValues(self::PROVISIONING_CONTEXT);
 
-      $payload = [];
+      // O identificador não é segredo: segue pelo Config do core (com histórico). O segredo vai cifrado e
+      // direto na tabela (#305).
       if ($clientIdentifier !== '') {
-         $payload['client_identifier'] = $clientIdentifier;
+         Config::setConfigurationValues(self::PROVISIONING_CONTEXT, ['client_identifier' => $clientIdentifier]);
       }
       if ($clientSecret !== '') {
-         $payload['client_secret'] = $clientSecret;
+         self::writeProvisioningSecret($clientSecret);
       }
-      if ($payload === []) {
-         return;
-      }
-
-      Config::setConfigurationValues(self::PROVISIONING_CONTEXT, array_merge($current, $payload));
    }
 
    /**
@@ -469,6 +670,16 @@ trait PluginNextoolConfigBody {
    }
 
    /**
+    * "Desvincular ambiente": apaga o segredo onde quer que esteja (provisionamento inteiro e a cópia legada da
+    * distribuição). Antes do #305 o desvincular só tirava a chave de um array e regravava; o `Config` do core
+    * só grava as chaves que recebe, então a cópia da distribuição ficava e seguia valendo como reserva.
+    */
+   public static function forgetSecret(): void {
+      self::clearProvisioning();
+      self::deleteStoredSecret('plugin:nextool_distribution');
+   }
+
+   /**
     * Adota uma identidade server-issued NOVA descartando a antiga: limpa o provisioning
     * resiliente, persiste o novo par identifier+secret nos 3 lugares (main_configs, context
     * distribution, provisioning). Usada pelo re-enroll coordenado pelo servidor (sinal
@@ -483,10 +694,12 @@ trait PluginNextoolConfigBody {
       self::clearProvisioning();
       self::setClientIdentifier($newIdentifier);
       self::setProvisioning($newIdentifier, $newSecret);
+      // A cópia antiga do segredo na distribuição (ambiente não migrado) sairia do ar de qualquer forma; sem
+      // apagá-la, ela seria o "segredo de reserva" lido no lugar de um provisionamento vazio.
+      self::deleteStoredSecret('plugin:nextool_distribution');
       $dist = self::getDistributionSettings();
       $dist['client_identifier'] = $newIdentifier;
-      $dist['client_secret']     = $newSecret;
-      Config::setConfigurationValues('plugin:nextool_distribution', $dist);
+      self::saveDistributionValues($dist);
    }
 
    /**
@@ -526,11 +739,12 @@ trait PluginNextoolConfigBody {
       }
 
       if (!empty($updated)) {
-         Config::setConfigurationValues('plugin:nextool_distribution', array_merge($values, $updated));
+         self::saveDistributionValues(array_merge($values, $updated));
          $values = array_merge($values, $updated);
       }
 
-      $clientSecret = isset($values['client_secret']) ? trim((string)$values['client_secret']) : '';
+      // Cópia legada (ambiente que ainda não passou pela migração do #305): só vale sem provisionamento.
+      $clientSecret = self::openSecret((string) ($values['client_secret'] ?? ''));
 
       // Provisionamento persistido é a FONTE DE VERDADE do segredo HMAC e do
       // identifier: sobrevive ao uninstall, então reinstalar no mesmo domínio

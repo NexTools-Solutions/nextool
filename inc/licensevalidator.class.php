@@ -585,6 +585,37 @@ class PluginNextoolLicenseValidator {
          $plan = 'FREE';
       }
 
+      // Segredo gravado que não abre (glpicrypt.key trocado, #305): NÃO é "ambiente sem segredo". O ramo local
+      // abaixo gravaria cached_modules=[] com valid=true e rebaixaria os módulos pagos sem sinal de falha.
+      // Devolve o estado em cache, sem gravar nada (mesmo contrato do backoff), até o segredo voltar a abrir.
+      if (empty($apiEndpoint) && $distributionBaseUrl !== '' && $distributionClientIdentifier !== ''
+          && $distributionClientSecret === '' && PluginNextoolConfig::isSecretUnreadable()) {
+         $cachedModules = [];
+         if (!empty($licenseConfig['cached_modules'])) {
+            $decoded = json_decode((string) $licenseConfig['cached_modules'], true);
+            if (is_array($decoded)) {
+               $cachedModules = $decoded;
+            }
+         }
+         $lastResultCached = isset($licenseConfig['last_validation_result'])
+            && (int) $licenseConfig['last_validation_result'] === 1;
+         return [
+            'valid'               => $lastResultCached,
+            'message'             => PluginNextoolConfig::unreadableSecretMessage(),
+            'allowed_modules'     => $lastResultCached ? $cachedModules : [],
+            'source'              => 'secret_unreadable',
+            'http_code'           => null,
+            'response_time_ms'    => null,
+            'consecutive_failures'=> (int) ($licenseConfig['consecutive_failures'] ?? 0),
+            'license_status'      => $licenseConfig['license_status'] ?? null,
+            'expires_at'          => $licenseConfig['expires_at'] ?? null,
+            'warnings'            => [],
+            'plan'                => $plan ?? 'FREE',
+            'licenses'            => [],
+            'error_code'          => 'secret_unreadable',
+         ];
+      }
+
       if (empty($apiEndpoint)) {
          $hasLicense = !empty($licenseKey);
          $message = $hasLicense

@@ -892,8 +892,13 @@ class PluginNextoolCoreUpdater {
          try {
             // Overwrite plugin files from backup (preserving .git*)
             $this->overwriteFilesFromStaging($filesDir, $targetPath);
+            // Logo depois da cópia (antes de qualquer passo que possa falhar): versão anterior ao #305 não lê
+            // o segredo cifrado e recebe-o em claro.
+            $this->prepareSecretForRestoredCode($targetPath);
             $this->cleanupRemovedFiles($filesDir, $targetPath);
          } catch (Throwable $e) {
+            // A cópia pode ter ido até o fim antes da falha: o código antigo já estaria no disco.
+            $this->prepareSecretForRestoredCode($targetPath);
             $this->restorePluginState($previousState);
             $this->clearMaintenanceFlag();
             $this->invalidateFileCaches();
@@ -2165,6 +2170,15 @@ class PluginNextoolCoreUpdater {
     * nada desfaz o NOTUPDATED sozinho: até a 6.59.0 um apply que falhava respondia "falhou com
     * rollback" e, na página seguinte, o NexTool e todos os módulos estavam desativados.
     */
+   /** Best-effort: versão restaurada anterior ao #305 recebe o segredo em claro (PluginNextoolConfig). */
+   private function prepareSecretForRestoredCode(string $targetPath): void {
+      try {
+         PluginNextoolConfig::prepareSecretForRestoredCode($targetPath);
+      } catch (Throwable $e) {
+         Toolbox::logInFile('plugin_nextool', '[WARN] [CoreUpdater] segredo para a versão restaurada: ' . $e->getMessage() . "\n");
+      }
+   }
+
    private function restorePluginState(?int $previousState): void {
       if ($previousState === null) {
          return;

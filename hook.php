@@ -258,24 +258,16 @@ function plugin_nextool_install() {
    // 'plugin:nextool_distribution' (apagado no uninstall) ou na tabela legacy
    // env_secrets. Roda no install E no upgrade (upgrade chama install). No
    // reinstall pós-uninstall, o provisioning já está preenchido -> no-op.
+   // Desde o #305 a mesma migração também cifra o segredo (SecretVault), tira a cópia da distribuição e
+   // mascara o segredo que o histórico do core (glpi_logs) guardava em claro.
    if (class_exists('PluginNextoolConfig')) {
       try {
-         $prov = PluginNextoolConfig::getProvisioning();
-         if ($prov['client_secret'] === '') {
-            $dist = Config::getConfigurationValues('plugin:nextool_distribution');
-            $identifier = trim((string) ($dist['client_identifier'] ?? ''));
-            if ($identifier === '') {
-               $gc = PluginNextoolConfig::getConfig();
-               $identifier = trim((string) ($gc['client_identifier'] ?? ''));
-            }
-            $secret = trim((string) ($dist['client_secret'] ?? ''));
-            if ($identifier !== '' && $secret !== '') {
-               PluginNextoolConfig::setProvisioning($identifier, $secret);
-               Toolbox::logInFile('plugin_nextool', 'Provisionamento migrado para o context resiliente (plugin:nextool_provisioning).');
-            }
+         $feito = PluginNextoolConfig::migrateSecretAtRest();
+         if ($feito !== []) {
+            Toolbox::logInFile('plugin_nextool', 'Segredo do ambiente em repouso: ' . implode('; ', $feito) . ".\n");
          }
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'Migração de provisionamento falhou: ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'Migração do segredo do ambiente falhou: ' . $e->getMessage());
       }
    }
 

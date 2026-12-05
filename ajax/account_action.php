@@ -53,6 +53,13 @@ $secret     = trim((string) ($settings['client_secret'] ?? ''));
 // vinculo -- o aceite formal dos termos acontece no PORTAL, no momento do vinculo. So a base_url e
 // pre-requisito real. As acoes refresh_status/unlink seguem exigindo ambiente ja identificado.
 if ($action === 'generate_link_code' && ($identifier === '' || $secret === '')) {
+   // Segredo gravado que não abre (glpicrypt.key trocado): o ambiente já tem identidade. Cunhar outra aqui
+   // deixaria a licença presa à antiga (#305).
+   if ($identifier !== '' && PluginNextoolConfig::isSecretUnreadable()) {
+      http_response_code(409);
+      echo json_encode(['success' => false, 'message' => PluginNextoolConfig::unreadableSecretMessage()]);
+      exit;
+   }
    if ($baseUrl === '') {
       http_response_code(409);
       echo json_encode(['success' => false, 'message' => __('Configure a URL do ContainerAPI antes de vincular a conta.', 'nextool')]);

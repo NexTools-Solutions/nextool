@@ -79,6 +79,11 @@ class PluginNextoolPermissionManager {
    // ---- Bits do direito base (nextool_base) ----
    public const BASE_VIEW_CATALOG  = 1 << 0;
    public const BASE_INSTALL       = 1 << 1;
+   /**
+    * APOSENTADO (pós-6.66.1): nunca liberou nada. O botão Sincronizar faz licença e catálogo numa
+    * chamada só e exige BASE_SYNC_LICENSE. A posição 1<<2 fica RESERVADA (renumerar bit é destrutivo,
+    * PERMISSIONS.md § 7.1): não reutilizar. Fora da matriz do perfil e da BASE_MASK.
+    */
    public const BASE_SYNC_CATALOG  = 1 << 2;
    public const BASE_VIEW_LICENSE  = 1 << 3;
    public const BASE_SYNC_LICENSE  = 1 << 4;
@@ -88,7 +93,7 @@ class PluginNextoolPermissionManager {
    public const BASE_VIEW_VERSION  = 1 << 8;
    public const BASE_APPLY_UPDATE  = 1 << 9;
    public const BASE_SEND_CONTACT  = 1 << 10;
-   public const BASE_MASK = (1 << 11) - 1; // bits 0..10
+   public const BASE_MASK = ((1 << 11) - 1) & ~self::BASE_SYNC_CATALOG; // bits 0..10, sem o aposentado 1<<2
 
    /** @var array<string,bool> */
    private static array $syncedModuleRights = [];
@@ -167,7 +172,7 @@ class PluginNextoolPermissionManager {
       return self::canBase(self::BASE_VIEW_LICENSE);
    }
 
-   /** "Sincronizar licença": botão Sincronizar (validate_license). */
+   /** "Sincronizar licença e catálogo": botão Sincronizar (validate_license; a mesma chamada traz o catálogo). */
    public static function canSyncLicense(): bool {
       return self::canBase(self::BASE_SYNC_LICENSE);
    }
@@ -674,7 +679,7 @@ class PluginNextoolPermissionManager {
          static function (int $old): int {
             $out = 0;
             if ($old & READ)   { $out |= self::BASE_VIEW_CATALOG; }
-            if ($old & UPDATE) { $out |= self::BASE_INSTALL | self::BASE_SYNC_CATALOG; }
+            if ($old & UPDATE) { $out |= self::BASE_INSTALL; }
             return $out;
          });
 
@@ -742,9 +747,8 @@ class PluginNextoolPermissionManager {
       return [
          self::BASE_VIEW_CATALOG  => __('Ver catálogo', 'nextool'),
          self::BASE_INSTALL       => __('Instalar módulo', 'nextool'),
-         self::BASE_SYNC_CATALOG  => __('Sincronizar catálogo', 'nextool'),
          self::BASE_VIEW_LICENSE  => __('Ver licença', 'nextool'),
-         self::BASE_SYNC_LICENSE  => __('Sincronizar licença', 'nextool'),
+         self::BASE_SYNC_LICENSE  => __('Sincronizar licença e catálogo', 'nextool'),
          self::BASE_ACCEPT_POLICY => __('Aceitar políticas', 'nextool'),
          self::BASE_VIEW_LOGS     => __('Ver logs', 'nextool'),
          self::BASE_EXPORT_LOGS   => __('Exportar logs', 'nextool'),
