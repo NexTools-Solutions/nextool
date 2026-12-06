@@ -12,6 +12,15 @@
  *    incondicionalmente e todo bit de módulo seria ignorado;
  *  - snapshot do `$_SESSION` INTEIRO (changeProfile dispara hooks de outros plugins).
  *
+ * Opções (nextool-dev#303, ME-30), para o trabalho em segundo plano dos módulos delegar aqui em vez de
+ * manter cópia própria (aiassist `ServiceUserRunner`, mailinteractions `class.session.php`):
+ *  - `entity` (int): entidade alvo. Com a chave presente o perfil ativa TODAS as entidades dele e, se o
+ *    usuário tiver acesso à entidade pedida (>= 0), ela vira a ativa (recursiva). -1 = todas.
+ *  - `keep_cron_flag` (bool): mantém o `glpicronuserrunning` da sessão anterior, para o GLPI continuar
+ *    sabendo que é rotina. SÓ no CLI (cron do sistema); numa requisição web a marca sai sempre, porque com
+ *    ela o `Session::haveRight()` libera tudo.
+ *  - `language` (string): idioma da sessão no lugar do idioma do usuário.
+ *
  * @since 6.23.0
  */
 
@@ -32,10 +41,11 @@ class PluginNextoolCloudSession {
     *
     * @param int      $users_id resolvido LOCALMENTE pelo módulo
     * @param callable $callback
+    * @param array{entity?:int, keep_cron_flag?:bool, language?:string} $options ver cabeçalho da classe
     * @return mixed retorno do callback
     * @throws PluginNextoolCloudSessionException
     */
-   public static function runAs(int $users_id, callable $callback) {
+   public static function runAs(int $users_id, callable $callback, array $options = []) {
       if ($users_id <= 0) {
          throw new PluginNextoolCloudSessionException('actor_unresolved');
       }
@@ -83,9 +93,15 @@ class PluginNextoolCloudSession {
             }
             $_SESSION['glpilanguage'] = self::resolveLanguage($user);
          }
+         if (($options['language'] ?? '') !== '') {
+            $_SESSION['glpilanguage'] = (string) $options['language'];
+         }
 
          // Ver cabeçalho: sem este unset, um exec disparado por CLI/cron ignoraria os bits.
          unset($_SESSION['glpicronuserrunning'], $_SESSION['glpiinventoryuserrunning']);
+         if (!empty($options['keep_cron_flag']) && PHP_SAPI === 'cli' && !empty($backup['glpicronuserrunning'])) {
+            $_SESSION['glpicronuserrunning'] = $backup['glpicronuserrunning'];
+         }
 
          Session::initEntityProfiles($users_id);
          if (empty($_SESSION['glpiprofiles'])) {
@@ -96,10 +112,19 @@ class PluginNextoolCloudSession {
          if (!isset($_SESSION['glpiprofiles'][$profiles_id])) {
             $profiles_id = (int) array_key_first($_SESSION['glpiprofiles']);
          }
+         $withEntity = array_key_exists('entity', $options);
+         if ($withEntity) {
+            // NULL: o changeProfile ativa todas as entidades do perfil (e não lê chave ausente no cron).
+            $_SESSION['glpidefault_entity'] = null;
+         }
          Session::changeProfile($profiles_id);
 
          if (empty($_SESSION['glpiactiveprofile']['id'])) {
             throw new PluginNextoolCloudSessionException('actor_no_entity');
+         }
+         $target = (int) ($options['entity'] ?? -1);
+         if ($withEntity && $target >= 0 && Session::haveAccessToEntity($target, true)) {
+            Session::loadEntity($target, true);
          }
 
          Session::loadGroups();

@@ -16,8 +16,9 @@
  *  - o Symfony recusa opção desconhecida: as opções do Guzzle são convertidas por
  *    LISTA FECHADA (`timeout` -> `max_duration`, `connect_timeout` -> `timeout`,
  *    `allow_redirects=false` -> `max_redirects=0`, `verify=false` -> `verify_peer`/`verify_host`
- *    desligados); `stream`, `http_errors` e `curl` nunca passam, e qualquer `verify` que não seja
- *    `false` mantém o TLS no padrão do Symfony (verificado);
+ *    desligados, `curl[CURLOPT_RESOLVE]` da guarda de URL -> `resolve`); `stream`, `http_errors` e o
+ *    resto de `curl` nunca passam, e qualquer `verify` que não seja `false` mantém o TLS no padrão do
+ *    Symfony (verificado);
  *  - o wrapper do core lança em 3xx/4xx/5xx já no `request()`: a exceção é capturada
  *    e a resposta devolvida, como `http_errors => false` fazia no Guzzle;
  *  - toda leitura usa `getHeaders(false)`/`getContent(false)`/`toStream(false)`, que
@@ -101,6 +102,17 @@ final class PluginNextoolHttpClientAdapter {
          // CA em string mantêm o padrão do Symfony (verificado), como antes.
          $out['verify_peer'] = false;
          $out['verify_host'] = false;
+      }
+      // IP fixado pela guarda de URL (PluginNextoolUrlGuard::guzzleOptions, ME-34): no Guzzle é
+      // `curl[CURLOPT_RESOLVE] = ["host:porta:ip"]`; no Symfony é `resolve = [host => ip]`. Só esta chave do
+      // `curl` passa; o resto do array continua descartado.
+      $resolveList = (defined('CURLOPT_RESOLVE') && isset($guzzle['curl'][CURLOPT_RESOLVE]) && is_array($guzzle['curl'][CURLOPT_RESOLVE]))
+         ? $guzzle['curl'][CURLOPT_RESOLVE] : [];
+      foreach ($resolveList as $entry) {
+         if (is_string($entry) && preg_match('/^([^:\s]+):\d{1,5}:\[?([0-9A-Fa-f:.]+)\]?$/', $entry, $m) === 1
+             && filter_var($m[2], FILTER_VALIDATE_IP) !== false) {
+            $out['resolve'][strtolower($m[1])] = $m[2];
+         }
       }
       return $out;
    }

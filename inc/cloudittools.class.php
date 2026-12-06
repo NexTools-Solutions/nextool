@@ -397,13 +397,9 @@ class PluginNextoolCloudItilTools {
       $max = $max >= 0 ? min($max, 10) : 5;
 
       $followups = [];
-      $fup       = new ITILFollowup();
-      foreach ($max > 0 ? self::visibleFollowups($fup, $id, $max) : [] as $row) {
-         // Segunda porta, a do core item a item. Com o filtro do SQL igual ao da linha do tempo, não
-         // descarta nada na prática; fica para o caso de o core endurecer a regra de um lado só.
-         if (!$fup->getFromDB((int) $row['id']) || !$fup->canViewItem()) {
-            continue;
-         }
+      // Regra da linha do tempo do core, na base (PluginNextoolItilReader, nextool-dev#303 ME-20).
+      require_once __DIR__ . '/itilreader.class.php';
+      foreach (PluginNextoolItilReader::visibleFollowups('Ticket', $id, $max) as $row) {
          $followups[] = [
             'id'         => (int) $row['id'],
             'content'    => Glpi\RichText\RichText::getTextFromHtml((string) $row['content']),
@@ -429,30 +425,6 @@ class PluginNextoolCloudItilTools {
             'groups_id'
          ))),
       ];
-   }
-
-   /**
-    * Os `$max` acompanhamentos mais recentes que o ator VÊ, com a visibilidade decidida no SQL, antes do
-    * limite (LO-08). O critério é o da linha do tempo do chamado no core
-    * (`CommonITILObject::getTimelineItems`): sem o direito de ver privados, só os públicos e os privados do
-    * próprio usuário, e estes só na interface central, como na tela.
-    *
-    * @return array<int, array> linhas de glpi_itilfollowups, da mais recente para a mais antiga
-    */
-   private static function visibleFollowups(ITILFollowup $fup, int $ticketId, int $max): array {
-      if (!ITILFollowup::canView()) {
-         return [];
-      }
-      $criterio = ['itemtype' => 'Ticket', 'items_id' => $ticketId];
-      if (!Session::haveRight('followup', ITILFollowup::SEEPRIVATE)) {
-         $criterio['OR'] = [
-            'is_private' => 0,
-            'users_id'   => Session::getCurrentInterface() === 'central' ? (int) Session::getLoginUserID() : 0,
-         ];
-      }
-
-      // `id DESC` desempata acompanhamentos gravados no mesmo segundo, como na linha do tempo.
-      return $fup->find($criterio, ['date_creation DESC', 'id DESC'], $max);
    }
 
    /**

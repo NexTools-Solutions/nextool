@@ -278,6 +278,9 @@ class PluginNextoolDistributionClient {
       $downloadPath = $this->downloadPackage($downloadUrl, $moduleKey, $version);
       try {
          $this->verifyHash($downloadPath, $hashExpected);
+         // Assinatura offline de {módulo, versão, hash do arquivo baixado} (#306): sem ela, nada é extraído.
+         require_once NEXTOOL_PHP_DIR . '/inc/modulesignature.class.php';
+         PluginNextoolModuleSignature::assertValid($manifest, $moduleKey, (string) hash_file('sha256', $downloadPath));
       } catch (Throwable $e) {
          // Pacote recusado não fica esquecido no diretório temporário.
          @unlink($downloadPath);
