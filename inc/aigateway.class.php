@@ -7,7 +7,8 @@
  * faixa...). O módulo só manda o payload da função e recebe o resultado validado: nunca vê prompt, modelo nem chave.
  *
  * Extraído e generalizado do `PluginNextoolAiassistCloudGateway` do AI Assist, que segue na rota legada `/ai/v1/<op>`
- * (e no modo BYOK pela nuvem, que só ele tem). Transporte e assinatura: `PluginNextoolCloudClient::post()`.
+ * (e no modo BYOK pela nuvem, que só ele tem). Transporte, dublê de CLI e leitura do envelope: `PluginNextoolCloudEnvelope`
+ * (nextool-dev#318); assinatura: `PluginNextoolCloudClient::post()`.
  *
  * Contrato do envelope (nextool-cerebro docs/contrato-cloud-link-v1.md §10): sucesso {ok:true, result, usage,
  * balance_micros, trial}; recusa {ok:false, error:{code, message, retryable, retry_after_s?, detail?}}. Quem chama decide
@@ -27,6 +28,8 @@ if (!defined('GLPI_ROOT')) {
    die("Sorry. You can't access directly to this file");
 }
 
+require_once __DIR__ . '/cloudenvelope.class.php';
+
 class PluginNextoolAiGateway {
 
    public const ROUTE_PREFIX = '/ai/v1/';
@@ -40,12 +43,6 @@ class PluginNextoolAiGateway {
    /** Recusas que não chegaram a reservar no ledger: repetir com o mesmo id é seguro. */
    private const RETRY_IGNORES = ['breaker_open', 'no_link', 'inactive', 'E_NOT_FOUND', 'E_VALIDATION', 'E_CONFIRM_REQUIRED',
       'E_PRICE_CHANGED', 'E_UNITS_EXCEEDED', 'E_FEATURE_NOT_PRICED', 'E_CREDITS_EXHAUSTED', 'E_PRODUCT_INACTIVE'];
-
-   /** Sem vínculo utilizável: a base não enviou nada. */
-   public const NO_LINK_CODES = ['no_link', 'inactive'];
-
-   /** Falha de transporte: o pedido pode ter chegado ou não. */
-   private const TRANSPORT_CODES = ['network', 'bad_json', 'bad_body'];
 
    /** Recusas que NÃO contam para o disjuntor: são do pedido, do preço ou do saldo, não da nuvem. */
    private const BREAKER_IGNORES = ['E_VALIDATION', 'E_CREDITS_EXHAUSTED', 'E_TRIAL_TIER', 'E_PRODUCT_INACTIVE', 'E_NOT_FOUND',
@@ -61,24 +58,17 @@ class PluginNextoolAiGateway {
    private const RE_KEY = '/^[a-z][a-z0-9_]{1,31}$/';
    private const RE_OP = '/^[a-z_]{3,24}$/';
 
-   /** @var callable|null dublê da nuvem (só CLI) */
-   private static $double = null;
-
-   /** @var array<int, array{route:string, body:array, timeout:int}> */
-   private static $sent = [];
-
-   /** Liga (ou desliga, com null) o dublê. Só em CLI: em pedido web a chamada segue para a nuvem de verdade. */
+   /**
+    * Liga (ou desliga, com null) o dublê. Só em CLI: em pedido web a chamada segue para a nuvem de verdade. O dublê é o
+    * do `PluginNextoolCloudEnvelope` (um só para toda chamada ao cérebro).
+    */
    public static function useDouble(?callable $double): void {
-      if (PHP_SAPI !== 'cli') {
-         return;
-      }
-      self::$double = $double;
-      self::$sent   = [];
+      PluginNextoolCloudEnvelope::useDouble($double);
    }
 
    /** Pedidos que o dublê recebeu, em ordem. */
    public static function sentRequests(): array {
-      return self::$sent;
+      return PluginNextoolCloudEnvelope::sentRequests();
    }
 
    /**
@@ -105,12 +95,12 @@ class PluginNextoolAiGateway {
     */
    public static function call(string $module, string $op, array $payload, array $opts = []): array {
       if (!preg_match(self::RE_KEY, $module) || !preg_match(self::RE_OP, $op)) {
-         return self::out(false, null, 'E_NOT_FOUND', 0, ['message' => 'funcao invalida']);
+         return self::withAi(PluginNextoolCloudEnvelope::fail('E_NOT_FOUND', 0, ['message' => 'funcao invalida']), null);
       }
       $breaker = ($opts['breaker'] ?? null) instanceof PluginNextoolBaseModule ? $opts['breaker'] : null;
       $fn = $module . '.' . $op;
       if ($breaker !== null && self::breakerOpen($breaker, $fn)) {
-         return self::out(false, null, 'breaker_open', 0, ['message' => 'nuvem indisponivel para esta funcao (disjuntor)', 'retryable' => true]);
+         return self::withAi(PluginNextoolCloudEnvelope::fail('breaker_open', 0, ['message' => 'nuvem indisponivel para esta funcao (disjuntor)', 'retryable' => true]), null);
       }
 
       $timeoutS = max(1, min(55, (int) ($opts['timeout_s'] ?? 45)));
@@ -126,14 +116,7 @@ class PluginNextoolAiGateway {
 
       $route = self::ROUTE_PREFIX . $module . '/' . $op;
       $hop = min(60, $timeoutS + 5); // o salto espera o orçamento do motor + 5 s (o cérebro soma 2 s)
-      if (self::$double !== null && PHP_SAPI === 'cli') {
-         self::$sent[] = ['route' => $route, 'body' => $body, 'timeout' => $hop];
-         $raw = (self::$double)($route, $body, $hop);
-      } else {
-         require_once NEXTOOL_PHP_DIR . '/inc/cloudclient.class.php';
-         $raw = PluginNextoolCloudClient::post($route, $body, $hop);
-      }
-      $r = self::normalize(is_array($raw) ? $raw : []);
+      $r = self::normalize(PluginNextoolCloudEnvelope::send($route, $body, $hop));
       if ($breaker !== null) {
          self::breakerRecord($breaker, $fn, $r);
       }
@@ -192,14 +175,7 @@ class PluginNextoolAiGateway {
    public static function balance(): array {
       $body = ['request_id' => 'aiassist-balance-env-' . bin2hex(random_bytes(8)), 'mode' => 'managed', 'language' => self::language(),
          'timeout_ms' => 5000, 'payload' => new stdClass()];
-      if (self::$double !== null && PHP_SAPI === 'cli') {
-         self::$sent[] = ['route' => self::ROUTE_PREFIX . 'balance', 'body' => $body, 'timeout' => 10];
-         $raw = (self::$double)(self::ROUTE_PREFIX . 'balance', $body, 10);
-      } else {
-         require_once NEXTOOL_PHP_DIR . '/inc/cloudclient.class.php';
-         $raw = PluginNextoolCloudClient::post(self::ROUTE_PREFIX . 'balance', $body, 10);
-      }
-      $r = self::normalize(is_array($raw) ? $raw : []);
+      $r = self::normalize(PluginNextoolCloudEnvelope::send(self::ROUTE_PREFIX . 'balance', $body, 10));
       $micros = $r['ok'] ? ($r['result']['balance_micros'] ?? null) : null;
       if (is_numeric($micros)) {
          require_once NEXTOOL_PHP_DIR . '/inc/aicredits.class.php';
@@ -218,34 +194,14 @@ class PluginNextoolAiGateway {
    }
 
    /**
-    * Resposta da base -> forma única.
+    * Resposta da base -> forma única: a do `PluginNextoolCloudEnvelope::normalize()` mais `usage`, `balance_micros` e
+    * `trial` do envelope de IA (só no sucesso; na recusa ficam vazios).
     *
     * @param array $raw {ok, http, data, error} do PluginNextoolCloudClient::post()
     */
    public static function normalize(array $raw): array {
-      $http = (int) ($raw['http'] ?? 0);
-      $data = is_array($raw['data'] ?? null) ? $raw['data'] : null;
-
-      if (!empty($raw['ok']) && is_array($data) && ($data['ok'] ?? null) === true) {
-         if (is_array($data['result'] ?? null)) {
-            $r = self::out(true, $data['result'], '', $http, []);
-            $r['usage'] = is_array($data['usage'] ?? null) ? $data['usage'] : [];
-            $r['balance_micros'] = isset($data['balance_micros']) && is_numeric($data['balance_micros']) ? (int) $data['balance_micros'] : null;
-            $r['trial'] = isset($data['trial']) ? (bool) $data['trial'] : null;
-            return $r;
-         }
-         return self::out(false, null, 'bad_json', $http, []);
-      }
-
-      $err  = (is_array($data) && is_array($data['error'] ?? null)) ? $data['error'] : [];
-      $code = (string) ($raw['error'] ?? '');
-      if ($code === '' || (str_starts_with($code, 'http_') && !empty($err['code']))) {
-         $code = (string) ($err['code'] ?? $code);
-      }
-      if ($code === '') {
-         $code = $http > 0 ? 'http_' . $http : 'network';
-      }
-      return self::out(false, null, $code, $http, $err);
+      $r = PluginNextoolCloudEnvelope::normalize($raw);
+      return self::withAi($r, $r['ok'] && is_array($raw['data'] ?? null) ? $raw['data'] : null);
    }
 
    /** Mensagem para o usuário a partir do código (sem detalhe técnico; o código vai no log do módulo). */
@@ -279,24 +235,19 @@ class PluginNextoolAiGateway {
       }
    }
 
-   private static function out(bool $ok, ?array $result, string $code, int $http, array $err): array {
-      $transport = !$ok && (in_array($code, self::TRANSPORT_CODES, true) || (str_starts_with($code, 'http_') && $err === []));
-      $retryAfter = isset($err['retry_after_s']) && is_numeric($err['retry_after_s']) ? max(0, (int) $err['retry_after_s']) : null;
-      return [
-         'ok'             => $ok,
-         'result'         => $result,
-         'usage'          => [],
-         'balance_micros' => null,
-         'trial'          => null,
-         'code'           => $code,
-         'http'           => $http,
-         'message'        => (string) ($err['message'] ?? ''),
-         'retryable'      => (bool) ($err['retryable'] ?? false),
-         'retry_after_s'  => $retryAfter,
-         'detail'         => is_array($err['detail'] ?? null) ? $err['detail'] : [],
-         'transport'      => $transport,
-         'no_link'        => in_array($code, self::NO_LINK_CODES, true),
+   /**
+    * Acrescenta à forma única do envelope os campos de IA (`usage`, `balance_micros`, `trial`), logo depois de `result`,
+    * na ordem de sempre deste gateway.
+    *
+    * @param array|null $data o envelope de sucesso; null = recusa (campos vazios)
+    */
+   private static function withAi(array $r, ?array $data): array {
+      $ai = [
+         'usage'          => is_array($data['usage'] ?? null) ? $data['usage'] : [],
+         'balance_micros' => isset($data['balance_micros']) && is_numeric($data['balance_micros']) ? (int) $data['balance_micros'] : null,
+         'trial'          => isset($data['trial']) ? (bool) $data['trial'] : null,
       ];
+      return ['ok' => $r['ok'], 'result' => $r['result']] + $ai + $r;
    }
 
    // ── Disjuntor (estado em getConfig() do módulo dono: `ai_breaker`; falha de gravação é ignorada) ─────────────────

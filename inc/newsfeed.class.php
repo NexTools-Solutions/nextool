@@ -4,11 +4,12 @@ declare(strict_types=1);
  * -------------------------------------------------------------------------
  * NexTool Solutions - Novidades da NexTool na página inicial do GLPI (#292)
  * -------------------------------------------------------------------------
- * Opção opt-in (desligada por padrão) da aba Novidades: ao ligar, cadastra pelo
- * caminho NATIVO do GLPI (Ferramentas > Feeds RSS) um feed público com o blog da
- * NexTool no idioma padrão do GLPI, visível a todos os perfis da interface central
- * em todas as entidades. O GLPI mostra feeds públicos na aba "Feeds RSS" da página
- * inicial central; o self-service não recebe o alvo e não vê.
+ * Opção da aba Novidades, ligada na primeira instalação da base (a atualização não
+ * liga; quem desligou continua desligado). Ao ligar, cadastra pelo caminho NATIVO do
+ * GLPI (Ferramentas > Feeds RSS) um feed público com o blog da NexTool no idioma
+ * padrão do GLPI, visível a todos os perfis da interface central em todas as
+ * entidades, atualizado de hora em hora. O GLPI mostra feeds públicos na aba
+ * "Feeds RSS" da página inicial central; o self-service não recebe o alvo e não vê.
  *
  * Só gerencia o que criou: guarda o id do feed em glpi_configs e nunca toca em
  * feeds cadastrados à mão. Ajustes que o admin fizer no feed (perfis, nome) não
@@ -32,6 +33,9 @@ class PluginNextoolNewsFeed {
    public const CONFIG_CONTEXT = 'plugin:nextool_news_feed';
 
    private const SITE = 'https://nextoolsolutions.com';
+
+   /** Atualização do feed: 1 hora, o menor valor que o formulário do core aceita. */
+   private const REFRESH_RATE = HOUR_TIMESTAMP;
 
    /** Caminho do feed por prefixo de idioma do GLPI; o resto cai no inglês. */
    private const FEED_PATHS = [
@@ -109,7 +113,7 @@ class PluginNextoolNewsFeed {
       $id = (int) $feed->add([
          'url'          => self::feedUrlForLanguage((string) ($CFG_GLPI['language'] ?? 'en_GB')),
          'is_active'    => 1,
-         'refresh_rate' => DAY_TIMESTAMP,
+         'refresh_rate' => self::REFRESH_RATE,
          'max_items'    => 10,
       ]);
       if ($id <= 0) {
@@ -121,6 +125,23 @@ class PluginNextoolNewsFeed {
 
       $feed->getFromDB($id);
       return ['ok' => true, 'created' => true, 'have_error' => !empty($feed->fields['have_error']), 'id' => $id];
+   }
+
+   /**
+    * Feed criado até a 6.68.0 atualizava 1 vez por dia: passa para 1 hora. Só troca o valor antigo
+    * de fábrica; outro valor que o admin escolheu fica. Idempotente (roda a cada install/upgrade).
+    */
+   public static function migrateRefreshRate(): bool {
+      $id = self::getFeedId();
+      if ($id === 0) {
+         return false;
+      }
+      $feed = new RSSFeed();
+      $feed->getFromDB($id);
+      if ((int) ($feed->fields['refresh_rate'] ?? 0) !== DAY_TIMESTAMP) {
+         return false;
+      }
+      return (bool) $feed->update(['id' => $id, 'refresh_rate' => self::REFRESH_RATE]);
    }
 
    /** Desliga: apaga o feed que o plugin criou (os alvos de visibilidade saem junto, pelo purge do core). */

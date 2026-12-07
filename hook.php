@@ -138,6 +138,10 @@ function plugin_nextool_install() {
       );
    }
 
+   // O upgrade também passa por aqui: instalação nova = a tabela de config da base ainda não existe
+   // (o uninstall a apaga, então reinstalar conta como instalação nova).
+   $nextoolFreshInstall = !$DB->tableExists('glpi_plugin_nextool_main_configs');
+
    $sqlfile = NEXTOOL_PHP_DIR . '/sql/install.sql';
    if (file_exists($sqlfile)) {
       $DB->runFile($sqlfile);
@@ -296,6 +300,22 @@ function plugin_nextool_install() {
       } catch (Throwable $e) {
          Toolbox::logInFile('plugin_nextool', 'Registro da CronTask catalogSync falhou: ' . $e->getMessage());
       }
+   }
+
+   // Novidades da NexTool (#292): ligadas na instalação nova; na atualização só ajusta a frequência do
+   // feed que já existe (1 dia -> 1 hora). Não-fatal: sem sessão (CLI sem -u) o core recusa criar o
+   // feed, e sem internet ele é cadastrado com aviso; o admin liga ou confere na aba Novidades.
+   try {
+      require_once NEXTOOL_PHP_DIR . '/inc/newsfeed.class.php';
+      if ($nextoolFreshInstall) {
+         if (!PluginNextoolNewsFeed::enable()['ok']) {
+            Toolbox::logInFile('plugin_nextool', "Install: feed de novidades não cadastrado (instalação sem usuário na sessão?); ligar na aba Novidades.\n");
+         }
+      } else {
+         PluginNextoolNewsFeed::migrateRefreshRate();
+      }
+   } catch (\Throwable $e) {
+      Toolbox::logInFile('plugin_nextool', 'Install: falha no feed de novidades: ' . $e->getMessage() . "\n");
    }
 
    // Install e update da base: o cache de rotas da API v2 pode citar controllers da versão anterior.
