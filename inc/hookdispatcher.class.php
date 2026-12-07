@@ -21,8 +21,23 @@ if (!defined('GLPI_ROOT')) {
 
 require_once __DIR__ . '/validationexception.class.php';
 require_once __DIR__ . '/systemmarker.class.php';
+require_once __DIR__ . '/dbcompat.class.php';
 
 class PluginNextoolHookDispatcher {
+
+   /**
+    * Handler de módulo que bateu em deadlock (1213) ou espera de lock (1205) com transação aberta: o erro é REPASSADO
+    * depois de registrado, não engolido. O banco já desfez a transação de quem a abriu (Workflow, formulário,
+    * mesclagem de chamados); seguir faria o resto dela rodar sem transação, com o que veio antes perdido em silêncio
+    * (aiassist#81). Fora de transação, ou com qualquer outro erro, o dispatcher segue tolerante como sempre.
+    *
+    * @param bool $inTransaction estado lido ANTES de chamar o handler
+    */
+   private static function propagateLockConflict(Throwable $e, bool $inTransaction): void {
+      if (PluginNextoolDbCompat::mustPropagate($e, $inTransaction)) {
+         throw $e;
+      }
+   }
 
    /** @var array[] preItemAdd[itemType] = [ [class, method], ... ] */
    private static $preItemAdd = [];
@@ -140,6 +155,7 @@ class PluginNextoolHookDispatcher {
       // Marca de sistema vinda da própria requisição não isenta ninguém (nextool-dev#317).
       $out = PluginNextoolSystemMarker::stripForged($input);
       foreach (self::$preItemAdd['Ticket'] ?? [] as $cb) {
+         $inTransaction = PluginNextoolDbCompat::inTransaction();
          try {
             $ret = call_user_func($cb, $out);
             if ($ret !== null) {
@@ -156,6 +172,7 @@ class PluginNextoolHookDispatcher {
                $e->getMessage(),
                $e->getTraceAsString()
             ));
+            self::propagateLockConflict($e, $inTransaction);
          }
          // Um módulo abortou a criação (input = false, ex.: mailanalyzer ao recusar o e-mail):
          // os demais não rodam -- com o input ainda manipulável, um deles poderia reabrir a
@@ -180,6 +197,7 @@ class PluginNextoolHookDispatcher {
     */
    public static function dispatchItemAdd(string $itemType, CommonDBTM $item): CommonDBTM {
       foreach (self::$itemAdd[$itemType] ?? [] as $cb) {
+         $inTransaction = PluginNextoolDbCompat::inTransaction();
          try {
             $ret = call_user_func($cb, $item);
             if ($ret instanceof CommonDBTM) {
@@ -195,6 +213,7 @@ class PluginNextoolHookDispatcher {
                $e->getMessage(),
                $e->getTraceAsString()
             ));
+            self::propagateLockConflict($e, $inTransaction);
          }
       }
       return $item;
@@ -206,6 +225,7 @@ class PluginNextoolHookDispatcher {
     */
    public static function dispatchItemUpdate(string $itemType, CommonDBTM $item): CommonDBTM {
       foreach (self::$itemUpdate[$itemType] ?? [] as $cb) {
+         $inTransaction = PluginNextoolDbCompat::inTransaction();
          try {
             call_user_func($cb, $item);
          } catch (PluginNextoolValidationException $e) {
@@ -218,6 +238,7 @@ class PluginNextoolHookDispatcher {
                $e->getMessage(),
                $e->getTraceAsString()
             ));
+            self::propagateLockConflict($e, $inTransaction);
          }
       }
       return $item;
@@ -236,6 +257,7 @@ class PluginNextoolHookDispatcher {
    public static function dispatchPreItemUpdate(string $itemType, CommonDBTM $item): CommonDBTM {
       PluginNextoolSystemMarker::stripForged($item);
       foreach (self::$preItemUpdate[$itemType] ?? [] as $cb) {
+         $inTransaction = PluginNextoolDbCompat::inTransaction();
          try {
             call_user_func($cb, $item);
          } catch (PluginNextoolValidationException $e) {
@@ -257,6 +279,7 @@ class PluginNextoolHookDispatcher {
                $e->getMessage(),
                $e->getTraceAsString()
             ));
+            self::propagateLockConflict($e, $inTransaction);
          }
       }
       return $item;
@@ -269,6 +292,7 @@ class PluginNextoolHookDispatcher {
     */
    public static function dispatchItemPurge(string $itemType, CommonDBTM $item): CommonDBTM {
       foreach (self::$itemPurge[$itemType] ?? [] as $cb) {
+         $inTransaction = PluginNextoolDbCompat::inTransaction();
          try {
             call_user_func($cb, $item);
          } catch (Throwable $e) {
@@ -279,6 +303,7 @@ class PluginNextoolHookDispatcher {
                $e->getMessage(),
                $e->getTraceAsString()
             ));
+            self::propagateLockConflict($e, $inTransaction);
          }
       }
       return $item;
@@ -290,6 +315,7 @@ class PluginNextoolHookDispatcher {
     */
    public static function dispatchItemDelete(string $itemType, CommonDBTM $item): CommonDBTM {
       foreach (self::$itemDelete[$itemType] ?? [] as $cb) {
+         $inTransaction = PluginNextoolDbCompat::inTransaction();
          try {
             call_user_func($cb, $item);
          } catch (Throwable $e) {
@@ -300,6 +326,7 @@ class PluginNextoolHookDispatcher {
                $e->getMessage(),
                $e->getTraceAsString()
             ));
+            self::propagateLockConflict($e, $inTransaction);
          }
       }
       return $item;
@@ -338,6 +365,7 @@ class PluginNextoolHookDispatcher {
    public static function dispatchPreItemAddBlocking(string $itemType, CommonDBTM $item): CommonDBTM {
       PluginNextoolSystemMarker::stripForged($item);
       foreach (self::$preItemAdd[$itemType] ?? [] as $cb) {
+         $inTransaction = PluginNextoolDbCompat::inTransaction();
          try {
             call_user_func($cb, $item);
          } catch (PluginNextoolValidationException $e) {
@@ -352,6 +380,7 @@ class PluginNextoolHookDispatcher {
             Toolbox::logInFile('plugin_nextool', sprintf(
                '[HookDispatcher] pre_item_add %s: %s', $itemType, $e->getMessage()
             ));
+            self::propagateLockConflict($e, $inTransaction);
          }
       }
       return $item;

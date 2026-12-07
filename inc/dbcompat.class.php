@@ -66,6 +66,60 @@ class PluginNextoolDbCompat {
       return \Glpi\Toolbox\Sanitizer::dbUnescapeRecursive($values);
    }
 
+   /**
+    * Há transação aberta nesta conexão do GLPI? No GLPI 10 o `DBmysql::inTransaction()` é público; no 11 e no 12 o
+    * nível fica no `isInTransaction()` privado, lido por reflexão. Sem nenhum dos dois, vale "fora de transação".
+    * Leia ANTES de gravar ou de chamar código de terceiros: depois de um deadlock o banco já desfez a transação.
+    */
+   public static function inTransaction(): bool {
+      global $DB;
+      if (!is_object($DB)) {
+         return false;
+      }
+      try {
+         if (method_exists($DB, 'isInTransaction')) {
+            // Closure criada em método estático não se liga ao $DB: a reflexão chama o método privado direto.
+            static $method = null;
+            if ($method === null || $method->class !== get_class($DB)) {
+               $method = new \ReflectionMethod($DB, 'isInTransaction');
+            }
+            return (bool) $method->invoke($DB);
+         }
+         if (method_exists($DB, 'inTransaction')) {
+            return (bool) $DB->inTransaction();
+         }
+      } catch (\Throwable $e) {
+         return false;
+      }
+      return false;
+   }
+
+   /**
+    * Conflito de lock do banco: deadlock (1213, o banco desfez a transação inteira) ou espera de lock esgotada
+    * (1205). Procura também nas exceções anteriores, porque quem grava costuma embrulhar o erro do banco.
+    */
+   public static function isLockConflict(\Throwable $e): bool {
+      for ($t = $e; $t !== null; $t = $t->getPrevious()) {
+         $m = $t->getMessage();
+         if (str_contains($m, '(1213)') || str_contains($m, '(1205)')
+             || stripos($m, 'Deadlock found') !== false || stripos($m, 'Lock wait timeout') !== false) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   /**
+    * Erro que precisa chegar a quem abriu a transação: conflito de lock com transação aberta. Engolir faz o resto da
+    * transação de quem chamou rodar sem ela, com o que veio antes desfeito em silêncio (aiassist#81). Quem abriu a
+    * transação decide (o Workflow, por exemplo, repete a operação).
+    *
+    * @param bool $inTransaction estado lido ANTES da gravação ({@see inTransaction()})
+    */
+   public static function mustPropagate(\Throwable $e, bool $inTransaction): bool {
+      return $inTransaction && self::isLockConflict($e);
+   }
+
    private static function isNsClassIdentifier(string $value): bool {
       return strpos($value, '\\') !== false
          && class_exists('Glpi\\Toolbox\\Sanitizer')
