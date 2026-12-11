@@ -92,7 +92,7 @@ trait PluginNextoolConfigBody {
     */
    public static function debugLog(string $message): void {
       if (self::isDebugEnabled()) {
-         Toolbox::logInFile('plugin_nextool', $message);
+         Toolbox::logInFile('plugin_nextool', rtrim($message, "\n") . "\n");
       }
    }
 

@@ -50,7 +50,7 @@ class PluginNextoolSecretVault {
       }
       Toolbox::logInFile(
          'plugin_nextool',
-         '[SECURITY] GLPIKey indisponivel - recusando cifrar segredo em claro'
+         '[SECURITY] GLPIKey indisponivel - recusando cifrar segredo em claro' . "\n"
       );
       return '';
    }

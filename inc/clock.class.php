@@ -129,7 +129,7 @@ final class PluginNextoolClock {
             $newOffset === 0 ? 'removida' : 'aplicada',
             $current,
             $newOffset
-         ));
+         ) . "\n");
       }
       return true;
    }

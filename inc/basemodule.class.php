@@ -970,7 +970,7 @@ abstract class PluginNextoolBaseModule {
             Toolbox::logInFile('plugin_nextool', sprintf(
                '[PERMISSOES] modulo %s declarou bit reservado (%d) em getModuleAdminRights - ignorado',
                $this->getModuleKey(), $bit
-            ));
+            ) . "\n");
             continue;
          }
          if (!isset($rights[$bit])) {

@@ -57,7 +57,7 @@ class PluginNextoolDownloadAds {
             'synced_at' => (string) time(),
          ]));
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'DownloadAds: falha ao persistir os anúncios - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'DownloadAds: falha ao persistir os anúncios - ' . $e->getMessage() . "\n");
          return;
       }
       self::syncImages($ads, $baseUrl, $identifier, $secret);
@@ -364,7 +364,7 @@ class PluginNextoolDownloadAds {
          $wanted[$sha . '.' . self::MIME_EXT[$mime]] ??= ['id' => 0, 'image_sha256' => $sha, 'image_mime' => $mime];
       }
       if ($wanted !== [] && !is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
-         Toolbox::logInFile('plugin_nextool', 'DownloadAds: não foi possível criar ' . $dir);
+         Toolbox::logInFile('plugin_nextool', 'DownloadAds: não foi possível criar ' . $dir . "\n");
          return;
       }
       foreach ($wanted as $file => $ad) {
@@ -383,7 +383,7 @@ class PluginNextoolDownloadAds {
                throw new RuntimeException('falha ao gravar');
             }
          } catch (Throwable $e) {
-            Toolbox::logInFile('plugin_nextool', sprintf('DownloadAds: imagem do anúncio %d não baixada - %s', (int) $ad['id'], $e->getMessage()));
+            Toolbox::logInFile('plugin_nextool', sprintf('DownloadAds: imagem do anúncio %d não baixada - %s', (int) $ad['id'], $e->getMessage()) . "\n");
          }
       }
       // Sem GLOB_BRACE: não existe na musl (imagens Alpine).
@@ -414,7 +414,7 @@ class PluginNextoolDownloadAds {
          ]));
          return true;
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'DownloadAds: falha ao gravar métricas - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'DownloadAds: falha ao gravar métricas - ' . $e->getMessage() . "\n");
          return false;
       }
    }

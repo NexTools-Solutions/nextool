@@ -91,7 +91,7 @@ class PluginNextoolLogMaintenance {
             'LogMaintenance: removidos %d registros antigos (retention=%d dias)',
             $affected,
             $retentionDays
-         ));
+         ) . "\n");
       }
 
       return true;

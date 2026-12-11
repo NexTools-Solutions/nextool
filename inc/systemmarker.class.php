@@ -235,7 +235,7 @@ class PluginNextoolSystemMarker {
             is_object($itemOrInput) ? get_class($itemOrInput) : 'input',
             (int) Session::getLoginUserID(),
             (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH)
-         ));
+         ) . "\n");
       } catch (Throwable $e) {
          // log é melhor esforço: nunca derruba a gravação
       }

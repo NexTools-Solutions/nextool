@@ -1128,7 +1128,7 @@ class PluginNextoolCloudExecutor {
 
    private static function log(string $line): void {
       if (class_exists('Toolbox')) {
-         Toolbox::logInFile('plugin_nextool_cloud', $line);
+         Toolbox::logInFile('plugin_nextool_cloud', rtrim($line, "\n") . "\n");
       }
    }
 }

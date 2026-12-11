@@ -152,7 +152,7 @@ final class PluginNextoolCommBackoff {
          Toolbox::logInFile('plugin_nextool', sprintf(
             'CommBackoff: falha ao persistir estado - %s',
             $e->getMessage()
-         ));
+         ) . "\n");
       }
    }
 }

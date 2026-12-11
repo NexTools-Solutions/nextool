@@ -271,6 +271,12 @@ class PluginNextoolModuleManager {
 
       // Caminho FRIO: descobre do zero -- instancia todos, sincroniza versões com o
       // disco e grava o manifesto para os próximos requests.
+      // Bloqueios da descoberta anterior: o log registra só o bloqueio novo ou com motivo
+      // diferente (o caminho frio roda pelo menos 1x por hora e repetia o mesmo bloqueio).
+      $previousBlocked = $this->readManifest()['blocked'] ?? [];
+      if (!is_array($previousBlocked)) {
+         $previousBlocked = [];
+      }
       $this->modules           = [];
       $this->discovered        = [];
       $this->blockedModules    = [];
@@ -297,6 +303,13 @@ class PluginNextoolModuleManager {
           $manifestCheck = $this->validateModuleManifest($moduleKey, $dir);
           if ($manifestCheck['status'] === 'blocked') {
              $this->blockedModules[$moduleKey] = $manifestCheck['message'];
+             if (($previousBlocked[$moduleKey] ?? null) !== $manifestCheck['message']) {
+                Toolbox::logInFile('plugin_nextool', sprintf(
+                   "[ModuleManifest] BLOCKED %s: %s\n",
+                   $moduleKey,
+                   $manifestCheck['message']
+                ));
+             }
              continue;
           }
           if ($manifestCheck['status'] === 'legacy') {
@@ -998,7 +1011,7 @@ class PluginNextoolModuleManager {
       } catch (\Throwable $e) {
          Toolbox::logInFile('plugin_nextool', sprintf(
             'Falha ao guardar o state das ações automáticas de %s: %s', $moduleKey, $e->getMessage()
-         ));
+         ) . "\n");
       }
    }
 
@@ -1048,6 +1061,9 @@ class PluginNextoolModuleManager {
     * - module.json presente + correto -> ok
     * - module.json ausente -> legacy (warning, ainda carrega)
     *
+    * Não registra o bloqueio: quem registra é o caminho frio de discoverModules(), uma
+    * vez por bloqueio novo (a checagem roda a cada reconstrução do manifesto).
+    *
     * @param string $moduleKey
     * @param string $moduleDir Caminho fisico do diretorio do modulo
     * @return array{status: string, message: string|null}
@@ -1059,7 +1075,7 @@ class PluginNextoolModuleManager {
          Toolbox::logInFile('plugin_nextool', sprintf(
             '[ModuleManifest] LEGACY %s: module.json ausente. Atualize o modulo.',
             $moduleKey
-         ));
+         ) . "\n");
          return ['status' => 'legacy', 'message' => null];
       }
 
@@ -1089,7 +1105,6 @@ class PluginNextoolModuleManager {
                implode('/', $compatMajors),
                $currentGlpiMajor
             );
-            Toolbox::logInFile('plugin_nextool', sprintf('[ModuleManifest] BLOCKED %s: %s', $moduleKey, $msg));
             return ['status' => 'blocked', 'message' => $msg];
          }
       } elseif (isset($manifest['glpi_major'])) {
@@ -1099,11 +1114,6 @@ class PluginNextoolModuleManager {
                (int) $manifest['glpi_major'],
                $currentGlpiMajor
             );
-            Toolbox::logInFile('plugin_nextool', sprintf(
-               '[ModuleManifest] BLOCKED %s: %s',
-               $moduleKey,
-               $msg
-            ));
             return ['status' => 'blocked', 'message' => $msg];
          }
       }
@@ -1115,11 +1125,6 @@ class PluginNextoolModuleManager {
                $manifest['min_plugin_version'],
                PLUGIN_NEXTOOL_VERSION
             );
-            Toolbox::logInFile('plugin_nextool', sprintf(
-               '[ModuleManifest] BLOCKED %s: %s',
-               $moduleKey,
-               $msg
-            ));
             return ['status' => 'blocked', 'message' => $msg];
          }
       }
@@ -1130,11 +1135,6 @@ class PluginNextoolModuleManager {
             $manifest['module_key'],
             $moduleKey
          );
-         Toolbox::logInFile('plugin_nextool', sprintf(
-            '[ModuleManifest] BLOCKED %s: %s',
-            $moduleKey,
-            $msg
-         ));
          return ['status' => 'blocked', 'message' => $msg];
       }
 
@@ -1291,7 +1291,7 @@ class PluginNextoolModuleManager {
             $updater = new PluginNextoolCoreUpdater();
             $updater->check('stable', 'post_download_sideeffect');
          } catch (\Throwable $e) {
-            Toolbox::logInFile('plugin_nextool', '[CoreUpdate] sideeffect check falhou: ' . $e->getMessage());
+            Toolbox::logInFile('plugin_nextool', '[CoreUpdate] sideeffect check falhou: ' . $e->getMessage() . "\n");
          }
       }
 
@@ -1366,7 +1366,7 @@ class PluginNextoolModuleManager {
          $client = new PluginNextoolDistributionClient($baseUrl, $clientIdentifier, $clientSecret);
          $result = $client->downloadModule($moduleKey);
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', sprintf('Falha ao baixar módulo %s: %s', $moduleKey, $e->getMessage()));
+         Toolbox::logInFile('plugin_nextool', sprintf('Falha ao baixar módulo %s: %s', $moduleKey, $e->getMessage()) . "\n");
          // 426 = servidor exige base mais nova: além da mensagem (inalterada), fica um
          // alerta local para o humano que precisa atualizar o plugin (nextool-dev#260).
          if ((int)$e->getCode() === 426) {
@@ -1382,7 +1382,7 @@ class PluginNextoolModuleManager {
       }
 
       $details = sprintf(__('Módulo %s v%s baixado do ContainerAPI.', 'nextool'), $moduleKey, $result['version'] ?? 'unknown');
-      Toolbox::logInFile('plugin_nextool', $details);
+      Toolbox::logInFile('plugin_nextool', $details . "\n");
       // Os arquivos no disco sao os NOVOS a partir daqui. Invalidar o OPcache AGORA
       // evita o cabo de guerra entre workers com bytecode novo e velho ate a proxima
       // reciclagem (ver invalidateModuleOpcache). Nao afeta esta requisicao -- a classe
@@ -1518,7 +1518,7 @@ class PluginNextoolModuleManager {
                '[ModuleManifest] Tentando atualizar modulo bloqueado %s (%s)',
                $moduleKey,
                $this->blockedModules[$moduleKey]
-            ));
+            ) . "\n");
             $blocked = $this->paidPackageBlockReason((string) $moduleKey, 'update');
             if ($blocked !== null) {
                return $this->buildModuleActionResult($moduleKey, $action, false, $blocked, $baseContext);
@@ -2053,7 +2053,7 @@ class PluginNextoolModuleManager {
             PluginNextoolPrereqCheck::raiseBaseOutdated($minVersion, $origin);
          }
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'PrereqCheck: falha ao emitir alerta de base desatualizada - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'PrereqCheck: falha ao emitir alerta de base desatualizada - ' . $e->getMessage() . "\n");
       }
    }
 
@@ -2765,7 +2765,7 @@ class PluginNextoolModuleManager {
          try {
             $customPurgeSuccess = (bool) $module->purgeData();
          } catch (Exception $e) {
-            Toolbox::logInFile('plugin_nextool', sprintf('Falha ao purgar dados do módulo %s: %s', $moduleKey, $e->getMessage()));
+            Toolbox::logInFile('plugin_nextool', sprintf('Falha ao purgar dados do módulo %s: %s', $moduleKey, $e->getMessage()) . "\n");
             $customPurgeSuccess = false;
          }
       }
@@ -2781,7 +2781,7 @@ class PluginNextoolModuleManager {
          try {
             $directoryRemoved = $this->deleteModuleDirectory($moduleKey);
          } catch (RuntimeException $e) {
-            Toolbox::logInFile('plugin_nextool', sprintf('Falha ao remover diretório do módulo %s: %s', $moduleKey, $e->getMessage()));
+            Toolbox::logInFile('plugin_nextool', sprintf('Falha ao remover diretório do módulo %s: %s', $moduleKey, $e->getMessage()) . "\n");
             $directoryRemoved = false;
          }
       }
@@ -2892,7 +2892,7 @@ class PluginNextoolModuleManager {
       if ($count > 0) {
          Toolbox::logInFile('plugin_nextool', sprintf(
             '[OPcache] %d arquivo(s) do modulo %s invalidados apos troca no disco.', $count, $moduleKey
-         ));
+         ) . "\n");
       }
       return $count;
    }

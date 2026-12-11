@@ -33,7 +33,7 @@ class PluginNextoolAlertManager {
             UNIQUE KEY `uq_alert_user` (`alert_id`, `users_id`)
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao criar tabela de leituras - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao criar tabela de leituras - ' . $e->getMessage() . "\n");
       }
    }
 
@@ -176,7 +176,7 @@ class PluginNextoolAlertManager {
             $DB->insert(self::READS_TABLE, ['alert_id' => $id, 'users_id' => $userId, 'date_read' => date('Y-m-d H:i:s')]);
          }
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao marcar alerta lido - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao marcar alerta lido - ' . $e->getMessage() . "\n");
       }
    }
 
@@ -260,7 +260,7 @@ class PluginNextoolAlertManager {
          self::publishLocalNotification($key, $title, $body, $type);
          return true;
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao emitir alerta local ' . $key . ' - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao emitir alerta local ' . $key . ' - ' . $e->getMessage() . "\n");
          return false;
       }
    }
@@ -297,7 +297,7 @@ class PluginNextoolAlertManager {
          // mesmo canal de revogação dos alertas remotos (6.17.0, nextool-dev#239).
          self::retractLocalNotifications($activeKeys);
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao expirar família ' . $familyPrefix . ' - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao expirar família ' . $familyPrefix . ' - ' . $e->getMessage() . "\n");
       }
    }
 
@@ -333,7 +333,7 @@ class PluginNextoolAlertManager {
             return $key !== '' ? $key : null;
          }
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao consultar família ' . $familyPrefix . ' - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao consultar família ' . $familyPrefix . ' - ' . $e->getMessage() . "\n");
       }
       return null;
    }
@@ -351,7 +351,7 @@ class PluginNextoolAlertManager {
          }
          PluginNextoolHookDispatcher::retractNotification($dedupKeys);
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao recolher avisos locais do canal - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao recolher avisos locais do canal - ' . $e->getMessage() . "\n");
       }
    }
 
@@ -384,7 +384,7 @@ class PluginNextoolAlertManager {
             return;
          }
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao criar a tabela de alertas - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao criar a tabela de alertas - ' . $e->getMessage() . "\n");
          return;
       }
       // Um ALTER por tentativa: a falha de uma coluna não impede as outras.
@@ -400,7 +400,7 @@ class PluginNextoolAlertManager {
                $DB->$ddlMethod("ALTER TABLE `" . self::TABLE . "` " . $ddl);
             }
          } catch (Throwable $e) {
-            Toolbox::logInFile('plugin_nextool', 'AlertManager: falha no DDL de ' . $col . ' - ' . $e->getMessage());
+            Toolbox::logInFile('plugin_nextool', 'AlertManager: falha no DDL de ' . $col . ' - ' . $e->getMessage() . "\n");
          }
       }
    }
@@ -489,7 +489,7 @@ class PluginNextoolAlertManager {
             'dedup_key'  => 'nextool.local_alert:' . $key,
          ]);
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao publicar alerta local ' . $key . ' no canal - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'AlertManager: falha ao publicar alerta local ' . $key . ' no canal - ' . $e->getMessage() . "\n");
       }
    }
 

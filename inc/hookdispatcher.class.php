@@ -171,7 +171,7 @@ class PluginNextoolHookDispatcher {
                '[HookDispatcher] pre_item_add Ticket: %s - %s',
                $e->getMessage(),
                $e->getTraceAsString()
-            ));
+            ) . "\n");
             self::propagateLockConflict($e, $inTransaction);
          }
          // Um módulo abortou a criação (input = false, ex.: mailanalyzer ao recusar o e-mail):
@@ -212,7 +212,7 @@ class PluginNextoolHookDispatcher {
                $itemType,
                $e->getMessage(),
                $e->getTraceAsString()
-            ));
+            ) . "\n");
             self::propagateLockConflict($e, $inTransaction);
          }
       }
@@ -237,7 +237,7 @@ class PluginNextoolHookDispatcher {
                $itemType,
                $e->getMessage(),
                $e->getTraceAsString()
-            ));
+            ) . "\n");
             self::propagateLockConflict($e, $inTransaction);
          }
       }
@@ -278,7 +278,7 @@ class PluginNextoolHookDispatcher {
                $itemType,
                $e->getMessage(),
                $e->getTraceAsString()
-            ));
+            ) . "\n");
             self::propagateLockConflict($e, $inTransaction);
          }
       }
@@ -302,7 +302,7 @@ class PluginNextoolHookDispatcher {
                $itemType,
                $e->getMessage(),
                $e->getTraceAsString()
-            ));
+            ) . "\n");
             self::propagateLockConflict($e, $inTransaction);
          }
       }
@@ -325,7 +325,7 @@ class PluginNextoolHookDispatcher {
                $itemType,
                $e->getMessage(),
                $e->getTraceAsString()
-            ));
+            ) . "\n");
             self::propagateLockConflict($e, $inTransaction);
          }
       }
@@ -379,7 +379,7 @@ class PluginNextoolHookDispatcher {
             self::recordModuleFailure($e);
             Toolbox::logInFile('plugin_nextool', sprintf(
                '[HookDispatcher] pre_item_add %s: %s', $itemType, $e->getMessage()
-            ));
+            ) . "\n");
             self::propagateLockConflict($e, $inTransaction);
          }
       }
@@ -478,7 +478,7 @@ class PluginNextoolHookDispatcher {
                '[HookDispatcher] post_show_item %s: %s',
                $itemType,
                $e->getMessage()
-            ));
+            ) . "\n");
          }
       }
    }
@@ -541,7 +541,7 @@ class PluginNextoolHookDispatcher {
                '[HookDispatcher] getRuleActions %s: %s',
                $itemtype,
                $e->getMessage()
-            ));
+            ) . "\n");
          }
       }
       return $actions;
@@ -666,7 +666,7 @@ class PluginNextoolHookDispatcher {
                $label,
                $itemtype,
                $e->getMessage()
-            ));
+            ) . "\n");
          }
       }
       return $merged;
@@ -717,7 +717,7 @@ class PluginNextoolHookDispatcher {
             Toolbox::logInFile('plugin_nextool', sprintf(
                '[HookDispatcher] timeline_answer_actions: %s',
                $e->getMessage()
-            ));
+            ) . "\n");
          }
       }
       return $actions;
@@ -762,7 +762,7 @@ class PluginNextoolHookDispatcher {
                Toolbox::logInFile('plugin_nextool', sprintf(
                   '[HookDispatcher] timeline_answer_actions (legado): %s',
                   $e->getMessage()
-               ));
+               ) . "\n");
             }
          }
          return $actions;
@@ -822,7 +822,7 @@ class PluginNextoolHookDispatcher {
             Toolbox::logInFile('plugin_nextool', sprintf(
                '[HookDispatcher] timeline_items: %s',
                $e->getMessage()
-            ));
+            ) . "\n");
          }
          if ($before !== null && is_array($params['timeline'] ?? null)) {
             self::dropInvalidTimelineEntries($params['timeline'], $before, 'provider ' . $i);
@@ -853,7 +853,7 @@ class PluginNextoolHookDispatcher {
             '[HookDispatcher] timeline_items: entrada "%s" descartada (%s): precisa de item.id numérico e de item.date ou item.date_creation',
             (string) $key,
             $origin
-         ));
+         ) . "\n");
       }
    }
 
@@ -897,7 +897,7 @@ class PluginNextoolHookDispatcher {
                Toolbox::logInFile('plugin_nextool', sprintf(
                   '[HookDispatcher] timeline_items (legado): %s',
                   $e->getMessage()
-               ));
+               ) . "\n");
             }
             if ($before !== null && is_array($params['timeline'] ?? null)) {
                self::dropInvalidTimelineEntries($params['timeline'], $before, 'legado');
@@ -1080,7 +1080,7 @@ class PluginNextoolHookDispatcher {
                $phase,
                get_class($target),
                $e->getMessage()
-            ));
+            ) . "\n");
          }
       }
    }
@@ -1118,7 +1118,7 @@ class PluginNextoolHookDispatcher {
                      call_user_func($existing, $target);
                   } catch (Throwable $e) {
                      self::recordModuleFailure($e);
-                     Toolbox::logInFile('plugin_nextool', sprintf('[HookDispatcher] %s (legado): %s', $hook, $e->getMessage()));
+                     Toolbox::logInFile('plugin_nextool', sprintf('[HookDispatcher] %s (legado): %s', $hook, $e->getMessage()) . "\n");
                   }
                }
             };
@@ -1165,7 +1165,7 @@ class PluginNextoolHookDispatcher {
                '[HookDispatcher] post_item_form %s: %s',
                $item::getType(),
                $e->getMessage()
-            ));
+            ) . "\n");
          }
       }
    }
@@ -1213,7 +1213,7 @@ class PluginNextoolHookDispatcher {
                '[HookDispatcher] pre_itil_info_section %s: %s',
                $item::getType(),
                $e->getMessage()
-            ));
+            ) . "\n");
          }
       }
    }
@@ -1267,7 +1267,7 @@ class PluginNextoolHookDispatcher {
                '[HookDispatcher] getAddSearchOptions %s: %s',
                $itemType,
                $e->getMessage()
-            ));
+            ) . "\n");
          }
       }
       return $options;
@@ -1307,7 +1307,7 @@ class PluginNextoolHookDispatcher {
             }
          } catch (Throwable $e) {
             self::recordModuleFailure($e);
-            Toolbox::logInFile('plugin_nextool', sprintf('[HookDispatcher] getDropdown %s: %s', $moduleKey, $e->getMessage()));
+            Toolbox::logInFile('plugin_nextool', sprintf('[HookDispatcher] getDropdown %s: %s', $moduleKey, $e->getMessage()) . "\n");
          }
       }
       asort($out, SORT_NATURAL | SORT_FLAG_CASE);
@@ -1383,7 +1383,7 @@ class PluginNextoolHookDispatcher {
          Toolbox::logInFile('plugin_nextool', sprintf(
             '[HookDispatcher] notification source ignorada - chave inválida "%s" (esperado <modulo>.<evento>)',
             $sourceKey
-         ));
+         ) . "\n");
          return;
       }
       $module = substr($sourceKey, 0, (int)strpos($sourceKey, '.'));
@@ -1569,7 +1569,7 @@ class PluginNextoolHookDispatcher {
                '[HookDispatcher] notification sink falhou (%s): %s',
                $notification['source_key'],
                $e->getMessage()
-            ));
+            ) . "\n");
          }
       }
       return $delivered;

@@ -251,7 +251,7 @@ function plugin_nextool_install() {
          try {
             PluginNextoolConfig::getConfig();
          } catch (Exception $e) {
-            Toolbox::logInFile('plugin_nextool', "Erro ao inicializar a configuração base durante install: " . $e->getMessage());
+            Toolbox::logInFile('plugin_nextool', "Erro ao inicializar a configuração base durante install: " . $e->getMessage() . "\n");
          }
       }
    }
@@ -271,7 +271,7 @@ function plugin_nextool_install() {
             Toolbox::logInFile('plugin_nextool', 'Segredo do ambiente em repouso: ' . implode('; ', $feito) . ".\n");
          }
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'Migração do segredo do ambiente falhou: ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'Migração do segredo do ambiente falhou: ' . $e->getMessage() . "\n");
       }
    }
 
@@ -280,10 +280,10 @@ function plugin_nextool_install() {
       $manager->refreshModules();
       Toolbox::logInFile(
          'plugin_nextool',
-         sprintf('Install health-check: %d módulos detectados após reinstalação.', count($manager->getAllModules()))
+         sprintf('Install health-check: %d módulos detectados após reinstalação.', count($manager->getAllModules())) . "\n"
       );
    } catch (Throwable $e) {
-      Toolbox::logInFile('plugin_nextool', 'Install health-check falhou: ' . $e->getMessage());
+      Toolbox::logInFile('plugin_nextool', 'Install health-check falhou: ' . $e->getMessage() . "\n");
    }
 
    PluginNextoolPermissionManager::installRights();
@@ -298,7 +298,7 @@ function plugin_nextool_install() {
             PluginNextoolJobWatchdog::markGrace();
          }
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'Registro da CronTask catalogSync falhou: ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'Registro da CronTask catalogSync falhou: ' . $e->getMessage() . "\n");
       }
    }
 
@@ -346,7 +346,7 @@ function plugin_nextool_upgrade($old_version) {
       $migFile = NEXTOOL_PHP_DIR . '/sql/migration_remove_contract_active.sql';
       if (file_exists($migFile)) {
          $DB->runFile($migFile);
-         Toolbox::logInFile('plugin_nextool', "Upgrade {$old_version} → 3.7.0: migração contract_active executada.");
+         Toolbox::logInFile('plugin_nextool', "Upgrade {$old_version} → 3.7.0: migração contract_active executada." . "\n");
       }
    }
 
@@ -389,7 +389,7 @@ function plugin_nextool_uninstall() {
             try {
                $manager->purgeModuleData($modKey, true); // desinstalação da base: purga também módulo instalado
             } catch (\Throwable $e) {
-               Toolbox::logInFile('plugin_nextool', sprintf('Uninstall purge_all: falha ao purgar %s: %s', $modKey, $e->getMessage()));
+               Toolbox::logInFile('plugin_nextool', sprintf('Uninstall purge_all: falha ao purgar %s: %s', $modKey, $e->getMessage()) . "\n");
             }
          }
       }
@@ -436,7 +436,7 @@ function plugin_nextool_uninstall() {
       require_once NEXTOOL_PHP_DIR . '/inc/newsfeed.class.php';
       PluginNextoolNewsFeed::disable();
    } catch (\Throwable $e) {
-      Toolbox::logInFile('plugin_nextool', 'Uninstall: falha ao remover o feed de novidades: ' . $e->getMessage());
+      Toolbox::logInFile('plugin_nextool', 'Uninstall: falha ao remover o feed de novidades: ' . $e->getMessage() . "\n");
    }
    $DB->delete('glpi_configs', ['context' => 'plugin:nextool_news_feed']);
    // Direito local por item pago (`modules_entitlement`), que também libera as funções de nuvem:
@@ -446,7 +446,7 @@ function plugin_nextool_uninstall() {
       require_once NEXTOOL_PHP_DIR . '/inc/licensevalidator.class.php';
       PluginNextoolLicenseValidator::clearModulesEntitlement();
    } catch (\Throwable $e) {
-      Toolbox::logInFile('plugin_nextool', 'Uninstall: falha ao apagar o modules_entitlement: ' . $e->getMessage());
+      Toolbox::logInFile('plugin_nextool', 'Uninstall: falha ao apagar o modules_entitlement: ' . $e->getMessage() . "\n");
    }
    // Cloud link: o segredo local do pseudônimo do ator (PluginNextoolCloudExecutor::CONFIG_CONTEXT)
    // sai junto com as tabelas de requisições e nonces (sql/uninstall.sql). Sem as tabelas não há o
@@ -458,7 +458,7 @@ function plugin_nextool_uninstall() {
       require_once NEXTOOL_PHP_DIR . '/inc/croncloudpurge.class.php';
       PluginNextoolCronCloudPurge::removeLogs();
    } catch (\Throwable $e) {
-      Toolbox::logInFile('plugin_nextool', 'Uninstall: falha ao apagar o log do cloud link: ' . $e->getMessage());
+      Toolbox::logInFile('plugin_nextool', 'Uninstall: falha ao apagar o log do cloud link: ' . $e->getMessage() . "\n");
    }
    // ATENÇÃO: NÃO apagar 'plugin:nextool_provisioning' (PluginNextoolConfig::PROVISIONING_CONTEXT).
    // O vínculo de provisionamento (client_identifier + segredo HMAC) é estado do
@@ -478,15 +478,15 @@ function plugin_nextool_uninstall() {
       try {
          $DB->$ddlMethod('DROP TABLE IF EXISTS `glpi_plugin_nextool_main_modules`');
       } catch (\Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'Uninstall purge_all: falha ao dropar main_modules: ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'Uninstall purge_all: falha ao dropar main_modules: ' . $e->getMessage() . "\n");
       }
       if (is_dir(NEXTOOL_DOC_DIR)) {
          nextool_delete_dir(NEXTOOL_DOC_DIR);
       }
       $DB->delete('glpi_configs', ['context' => 'plugin:nextool']);
-      Toolbox::logInFile('plugin_nextool', 'Plugin base desinstalado em modo APAGAR TUDO: módulos purgados, registro e arquivos removidos, chave de cifra apagada; vínculo de provisionamento PRESERVADO.');
+      Toolbox::logInFile('plugin_nextool', 'Plugin base desinstalado em modo APAGAR TUDO: módulos purgados, registro e arquivos removidos, chave de cifra apagada; vínculo de provisionamento PRESERVADO.' . "\n");
    } else {
-      Toolbox::logInFile('plugin_nextool', 'Plugin base desinstalado: tabelas-base removidas; MÓDULOS (registro, tabelas e arquivos), pasta de módulos e vínculo de provisionamento PRESERVADOS.');
+      Toolbox::logInFile('plugin_nextool', 'Plugin base desinstalado: tabelas-base removidas; MÓDULOS (registro, tabelas e arquivos), pasta de módulos e vínculo de provisionamento PRESERVADOS.' . "\n");
    }
 
    PluginNextoolPermissionManager::removeRights();

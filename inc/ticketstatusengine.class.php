@@ -133,7 +133,7 @@ class PluginNextoolTicketStatusEngine {
                   '[StatusEngine] falha ao aplicar o status no fim do request (chamado %d): %s',
                   (int) $pendingTicketId,
                   $e->getMessage()
-               ));
+               ) . "\n");
             }
          }
       });

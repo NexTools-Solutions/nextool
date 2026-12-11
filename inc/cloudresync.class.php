@@ -295,7 +295,7 @@ class PluginNextoolCloudResync {
 
    private static function log(string $linha): void {
       if (class_exists('Toolbox')) {
-         Toolbox::logInFile(self::LOG, $linha);
+         Toolbox::logInFile(self::LOG, rtrim($linha, "\n") . "\n");
       }
    }
 }

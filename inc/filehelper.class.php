@@ -138,7 +138,7 @@ class PluginNextoolFileHelper {
 
    private static function logCache(string $linha): void {
       if (class_exists('Toolbox')) {
-         Toolbox::logInFile('plugin_nextool', $linha);
+         Toolbox::logInFile('plugin_nextool', rtrim($linha, "\n") . "\n");
       }
    }
 

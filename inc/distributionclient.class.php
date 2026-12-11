@@ -131,7 +131,7 @@ class PluginNextoolDistributionClient {
             'Bootstrap HMAC falhou - erro de rede (curl errno %d): %s',
             $curlErrno,
             $curlError
-         ));
+         ) . "\n");
 
          return [
             'secret'      => null,
@@ -174,7 +174,7 @@ class PluginNextoolDistributionClient {
             $httpCode,
             $serverError ?? '(none)',
             $serverMessage ?? '(none)'
-         ));
+         ) . "\n");
 
          return [
             'secret'      => null,
@@ -203,7 +203,7 @@ class PluginNextoolDistributionClient {
             $contentHint,
             $httpCode,
             $snippet
-         ));
+         ) . "\n");
          return [
             'secret'      => null,
             'error'       => 'invalid_response',
@@ -222,7 +222,7 @@ class PluginNextoolDistributionClient {
             'Bootstrap HMAC falhou - resposta JSON sem client_secret (HTTP %d): %s',
             $httpCode,
             substr(json_encode($data), 0, 500)
-         ));
+         ) . "\n");
          return [
             'secret'      => null,
             'error'       => 'missing_secret',
@@ -245,7 +245,7 @@ class PluginNextoolDistributionClient {
             'Bootstrap: servidor re-registrou o ambiente (identidade órfã %s substituída por %s).',
             $clientIdentifier,
             $newEnvironmentId
-         ));
+         ) . "\n");
       }
 
       return [
@@ -1061,7 +1061,7 @@ class PluginNextoolDistributionClient {
       }
 
       if ($response === false) {
-         Toolbox::logInFile('plugin_nextool', sprintf('Enroll falhou - erro de rede (curl errno %d): %s', $curlErrno, $curlError));
+         Toolbox::logInFile('plugin_nextool', sprintf('Enroll falhou - erro de rede (curl errno %d): %s', $curlErrno, $curlError) . "\n");
          return [
             'environment_id' => null, 'client_secret' => null,
             'error' => 'network_error', 'http_code' => 0,
@@ -1074,7 +1074,7 @@ class PluginNextoolDistributionClient {
 
       if ($httpCode >= 300) {
          $retryAfter = is_array($data) && isset($data['retry_after']) ? (int) $data['retry_after'] : null;
-         Toolbox::logInFile('plugin_nextool', sprintf('Enroll falhou - HTTP %d: %s', $httpCode, substr((string) $response, 0, 300)));
+         Toolbox::logInFile('plugin_nextool', sprintf('Enroll falhou - HTTP %d: %s', $httpCode, substr((string) $response, 0, 300)) . "\n");
          $userMessage = $httpCode === 429
             ? sprintf(__('O servidor de licenciamento está limitando requisições. Tente novamente em %d segundos.', 'nextool'), $retryAfter ?? 60)
             : __('Não foi possível registrar o ambiente no servidor de licenciamento. Tente novamente em instantes.', 'nextool');
@@ -1088,7 +1088,7 @@ class PluginNextoolDistributionClient {
       $environmentId = is_array($data) ? ($data['environment_id'] ?? null) : null;
       $secret        = is_array($data) ? ($data['client_secret'] ?? null) : null;
       if (!is_string($environmentId) || $environmentId === '' || !is_string($secret) || $secret === '') {
-         Toolbox::logInFile('plugin_nextool', sprintf('Enroll falhou - resposta sem environment_id/client_secret (HTTP %d)', $httpCode));
+         Toolbox::logInFile('plugin_nextool', sprintf('Enroll falhou - resposta sem environment_id/client_secret (HTTP %d)', $httpCode) . "\n");
          return [
             'environment_id' => null, 'client_secret' => null,
             'error' => 'invalid_response', 'http_code' => $httpCode,
@@ -1209,12 +1209,12 @@ class PluginNextoolDistributionClient {
       }
 
       if ($response === false) {
-         Toolbox::logInFile('plugin_nextool', sprintf('Migrate falhou - erro de rede: %s', $curlError));
+         Toolbox::logInFile('plugin_nextool', sprintf('Migrate falhou - erro de rede: %s', $curlError) . "\n");
          return $fail('network_error');
       }
       $data = json_decode($response, true);
       if ($httpCode >= 300 || !is_array($data)) {
-         Toolbox::logInFile('plugin_nextool', sprintf('Migrate falhou - HTTP %d: %s', $httpCode, substr((string) $response, 0, 300)));
+         Toolbox::logInFile('plugin_nextool', sprintf('Migrate falhou - HTTP %d: %s', $httpCode, substr((string) $response, 0, 300)) . "\n");
          return $fail(is_array($data) ? (string) ($data['error'] ?? 'http_error') : 'http_error', $httpCode);
       }
 

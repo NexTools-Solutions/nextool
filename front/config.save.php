@@ -499,7 +499,7 @@ if ($action === 'accept_policies') {
             $bootstrap['error'] ?? '(unknown)',
             $bootstrap['http_code'] ?? 0,
             $bootstrap['error_message'] ?? '(none)'
-         ));
+         ) . "\n");
 
          PluginNextoolConfigAudit::log([
             'section' => 'distribution',
@@ -590,7 +590,7 @@ if ($action === 'accept_policies') {
       try {
          PluginNextoolPrereqCheck::run('policies_acceptance', true);
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'PrereqCheck (policies_acceptance): ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'PrereqCheck (policies_acceptance): ' . $e->getMessage() . "\n");
       }
    }
 
@@ -745,7 +745,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'validate_license') {
             $bootstrap['error'] ?? '(unknown)',
             $bootstrap['http_code'] ?? 0,
             $bootstrap['error_message'] ?? '(none)'
-         ));
+         ) . "\n");
 
          PluginNextoolConfigAudit::log([
             'section' => 'distribution',
@@ -873,7 +873,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'validate_license') {
       } catch (Throwable $e) {
          Toolbox::logInFile(
             'plugin_nextool',
-            'Falha ao aplicar modo FREE após licença inválida: ' . $e->getMessage()
+            'Falha ao aplicar modo FREE após licença inválida: ' . $e->getMessage() . "\n"
          );
       }
    }
@@ -889,7 +889,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'validate_license') {
       'license_status'    => $result['license_status'] ?? null,
       'licenses_count'    => isset($result['licenses']) && is_array($result['licenses']) ? count($result['licenses']) : 0,
    ];
-   Toolbox::logInFile('plugin_nextool', 'Manual validation payload: ' . json_encode($logPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+   Toolbox::logInFile('plugin_nextool', 'Manual validation payload: ' . json_encode($logPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
 
    // A sincronização manual não grava evento de configuração: o validador já registra a tentativa
    // (origem manual_validation) no log unificado, com resultado, HTTP, plano e usuário.
@@ -904,12 +904,12 @@ if (isset($_POST['action']) && $_POST['action'] === 'validate_license') {
          !empty($coreCheck['success']) ? 'true' : 'false',
          (!empty($coreCheck['data']['update_available']) ? 'true' : 'false'),
          (string)($coreCheck['data']['target_version'] ?? '')
-      ));
+      ) . "\n");
    } catch (Throwable $e) {
       Toolbox::logInFile('plugin_nextool', sprintf(
          'Falha ao atualizar estado de core update após sincronização: %s',
          $e->getMessage()
-      ));
+      ) . "\n");
    }
 
    // Pré-requisitos (nextool-dev#260): reavalia com fatos frescos -- o core check
@@ -920,7 +920,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'validate_license') {
       try {
          PluginNextoolPrereqCheck::run('manual_sync', true);
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'PrereqCheck (manual_sync): ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'PrereqCheck (manual_sync): ' . $e->getMessage() . "\n");
       }
    }
 }

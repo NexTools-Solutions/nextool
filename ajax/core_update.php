@@ -166,7 +166,7 @@ try {
    http_response_code($httpStatus);
    echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 } catch (Throwable $e) {
-   Toolbox::logInFile('plugin_nextool', sprintf('Core updater error [%s]: %s', $action, $e->getMessage()));
+   Toolbox::logInFile('plugin_nextool', sprintf('Core updater error [%s]: %s', $action, $e->getMessage()) . "\n");
    http_response_code(500);
    echo json_encode([
       'success' => false,

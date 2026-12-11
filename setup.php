@@ -40,7 +40,7 @@ if (is_file(__DIR__ . '/inc/compat.class.php')) {
 }
 
 /** Versão do plugin (usada em plugin_version_nextool e migrations) */
-define('PLUGIN_NEXTOOL_VERSION', '6.69.1');
+define('PLUGIN_NEXTOOL_VERSION', '6.70.0');
 
 /** GLPI mínimo e máximo suportados (requisitos oficiais Teclib/marketplace) */
 define('PLUGIN_NEXTOOL_MIN_GLPI_VERSION', '10.0.0');
@@ -777,7 +777,7 @@ function plugin_init_nextool() {
                   try {
                      PluginNextoolPrereqCheck::run('boot');
                   } catch (Throwable $e) {
-                     Toolbox::logInFile('plugin_nextool', 'PrereqCheck (boot): ' . $e->getMessage());
+                     Toolbox::logInFile('plugin_nextool', 'PrereqCheck (boot): ' . $e->getMessage() . "\n");
                   }
                }
             }
@@ -959,7 +959,7 @@ function plugin_init_nextool() {
                }
             }
          } catch (Exception $e) {
-            Toolbox::logInFile('plugin_nextool', "Erro ao carregar módulos: " . $e->getMessage());
+            Toolbox::logInFile('plugin_nextool', "Erro ao carregar módulos: " . $e->getMessage() . "\n");
          }
       }
    }

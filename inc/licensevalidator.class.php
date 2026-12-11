@@ -229,7 +229,7 @@ class PluginNextoolLicenseValidator {
             'LicenseValidator: falha ao persistir %s - %s',
             $logLabel,
             $e->getMessage()
-         ));
+         ) . "\n");
       }
    }
 
@@ -337,7 +337,7 @@ class PluginNextoolLicenseValidator {
       }
       $dist['base_url'] = $url;
       self::persistConfig('plugin:nextool_distribution', $dist, 'platform_url');
-      Toolbox::logInFile('plugin_nextool', sprintf('LicenseValidator: platform_url adotada do servidor: %s', $url));
+      Toolbox::logInFile('plugin_nextool', sprintf('LicenseValidator: platform_url adotada do servidor: %s', $url) . "\n");
    }
 
    /**
@@ -1003,7 +1003,7 @@ class PluginNextoolLicenseValidator {
             $warnings[] = __('Assinatura HMAC rejeitada pelo ContainerAPI. Recrie o segredo HMAC na aba de licença e valide novamente.', 'nextool');
             Toolbox::logInFile(
                'plugin_nextool',
-               sprintf('LicenseValidator: ContainerAPI retornou 401 (assinatura inválida) para %s.', $clientId ?: '(sem identificador)')
+               sprintf('LicenseValidator: ContainerAPI retornou 401 (assinatura inválida) para %s.', $clientId ?: '(sem identificador)') . "\n"
             );
          }
 
@@ -1101,7 +1101,7 @@ class PluginNextoolLicenseValidator {
                Toolbox::logInFile('plugin_nextool', sprintf(
                   'LicenseValidator: signature_mismatch para %s (reset de provisionamento necessário; auto-cura NÃO se aplica).',
                   $clientId ?: '(sem identificador)'
-               ));
+               ) . "\n");
             }
          }
 
@@ -1780,7 +1780,7 @@ class PluginNextoolLicenseValidator {
 
       $body = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
       if ($body === false) {
-         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: falha ao gerar payload JSON para ContainerAPI.');
+         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: falha ao gerar payload JSON para ContainerAPI.' . "\n");
          return null;
       }
 
@@ -1810,7 +1810,7 @@ class PluginNextoolLicenseValidator {
       } catch (Throwable $e) {
          $responseTimeMs = (int) round((microtime(true) - $start) * 1000);
          $httpCode = 0;
-         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: falha de rede ao chamar ContainerAPI - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: falha de rede ao chamar ContainerAPI - ' . $e->getMessage() . "\n");
          return null;
       }
       $responseTimeMs = (int) round((microtime(true) - $start) * 1000);
@@ -1832,7 +1832,7 @@ class PluginNextoolLicenseValidator {
             $contentHint,
             $httpCode ?: 0,
             $snippet
-         ));
+         ) . "\n");
          return null;
       }
 
@@ -1881,7 +1881,7 @@ class PluginNextoolLicenseValidator {
          $responseTimeMs = (int) round((microtime(true) - $start) * 1000);
          Toolbox::logInFile(
             'plugin_nextool',
-            'LicenseValidator: erro de rede ao chamar ' . $apiEndpoint . ' - ' . $e->getMessage()
+            'LicenseValidator: erro de rede ao chamar ' . $apiEndpoint . ' - ' . $e->getMessage() . "\n"
          );
          $httpCode = null;
          return null;
@@ -1901,7 +1901,7 @@ class PluginNextoolLicenseValidator {
                $httpCode,
                $apiEndpoint,
                $snippet
-            )
+            ) . "\n"
          );
          return null;
       }
@@ -1910,7 +1910,7 @@ class PluginNextoolLicenseValidator {
       if (!is_array($data)) {
          Toolbox::logInFile(
             'plugin_nextool',
-            'LicenseValidator: resposta JSON inválida de ' . $apiEndpoint . ' - Body: ' . substr($response, 0, 1000)
+            'LicenseValidator: resposta JSON inválida de ' . $apiEndpoint . ' - Body: ' . substr($response, 0, 1000) . "\n"
          );
          return null;
       }
@@ -2038,7 +2038,7 @@ class PluginNextoolLicenseValidator {
       if (!empty($warnings) && in_array('license_expired', $warnings, true)) {
          Toolbox::logInFile(
             'plugin_nextool',
-            sprintf('Aviso: licença expirada, contrato ativo (origin=%s, status=%s)', $origin, $status ?? 'UNKNOWN')
+            sprintf('Aviso: licença expirada, contrato ativo (origin=%s, status=%s)', $origin, $status ?? 'UNKNOWN') . "\n"
          );
       }
    }
@@ -2056,7 +2056,7 @@ class PluginNextoolLicenseValidator {
       }
       $claims = PluginNextoolEntitlementToken::verify($token, (string) ($clientId ?? ''));
       if ($claims === null) {
-         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: license_token recebido nao verificou (assinatura/exp/environment) -- ignorado.');
+         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: license_token recebido nao verificou (assinatura/exp/environment) -- ignorado.' . "\n");
          return;
       }
       self::persistConfig(PluginNextoolEntitlementToken::ENTITLEMENT_CONTEXT, [
@@ -2217,7 +2217,7 @@ class PluginNextoolLicenseValidator {
       $licenseStatus  = 'ACTIVE';
       $warnings[]     = __('Servidor de licenças indisponível: operando com o direito assinado em cache (offline).', 'nextool');
       $message        = __('Direito validado offline pelo token assinado (servidor indisponível).', 'nextool');
-      Toolbox::logInFile('plugin_nextool', 'LicenseValidator: graca offline aplicada via token de entitlement assinado.');
+      Toolbox::logInFile('plugin_nextool', 'LicenseValidator: graca offline aplicada via token de entitlement assinado.' . "\n");
       return true;
    }
 
@@ -2249,7 +2249,7 @@ class PluginNextoolLicenseValidator {
             Toolbox::logInFile('plugin_nextool', sprintf(
                'LicenseValidator: re_enroll_required honrado via migrate (modo=%s) -- identidade %s.',
                $migrate['mode'] ?? '?', $migrate['environment_id']
-            ));
+            ) . "\n");
             return;
          }
          // defer/noop/not_eligible: o servidor respondeu, mas NÃO entregou nova identidade -> mantém
@@ -2258,21 +2258,21 @@ class PluginNextoolLicenseValidator {
             Toolbox::logInFile('plugin_nextool', sprintf(
                'LicenseValidator: migrate modo=%s sem nova identidade -- mantém a atual (aguarda admin).',
                $migrate['mode']
-            ));
+            ) . "\n");
             return;
          }
          // erro de rede/http -> tenta o enroll fresco como rede de segurança (comportamento F3-B).
-         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: migrate indisponível -- fallback para enroll fresco.');
+         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: migrate indisponível -- fallback para enroll fresco.' . "\n");
       }
 
       // Fallback: sem segredo atual para assinar OU migrate indisponível -> enroll fresco.
       $enroll = PluginNextoolDistributionClient::enrollEnvironment($baseUrl);
       if ($enroll['environment_id'] === null || $enroll['client_secret'] === null) {
-         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: re_enroll_required recebido, mas o enroll falhou -- retenta no proximo ciclo.');
+         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: re_enroll_required recebido, mas o enroll falhou -- retenta no proximo ciclo.' . "\n");
          return;
       }
       self::adoptNewIdentity($oldIdentifier, $enroll['environment_id'], $enroll['client_secret']);
-      Toolbox::logInFile('plugin_nextool', sprintf('LicenseValidator: re_enroll_required honrado (enroll fresco) -- nova identidade %s cunhada.', $enroll['environment_id']));
+      Toolbox::logInFile('plugin_nextool', sprintf('LicenseValidator: re_enroll_required honrado (enroll fresco) -- nova identidade %s cunhada.', $enroll['environment_id']) . "\n");
    }
 
    /**
@@ -2289,12 +2289,12 @@ class PluginNextoolLicenseValidator {
          $manager = PluginNextoolModuleManager::getInstance();
          $manager->enforceFreeTierForPaidModules();
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: falha ao aplicar modo FREE - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: falha ao aplicar modo FREE - ' . $e->getMessage() . "\n");
       }
 
       Toolbox::logInFile(
          'plugin_nextool',
-         sprintf('LicenseValidator: %s. Ambiente operará em modo FREE.', $reason)
+         sprintf('LicenseValidator: %s. Ambiente operará em modo FREE.', $reason) . "\n"
       );
    }
 
@@ -2558,7 +2558,7 @@ class PluginNextoolLicenseValidator {
             Toolbox::logInFile('plugin_nextool', sprintf(
                '[ENTITLEMENT] Módulo PAID "%s" sem histórico de licença (ever_licensed=false) em origin=%s (não supervisionado): apenas desativado; remoção aguarda validação supervisionada.',
                $moduleKey, $origin
-            ));
+            ) . "\n");
             if ($manager->isEnabled($moduleKey)) {
                $disabled = $manager->disableModule($moduleKey);
                if (empty($disabled['success'])) {
@@ -2577,7 +2577,7 @@ class PluginNextoolLicenseValidator {
          Toolbox::logInFile('plugin_nextool', sprintf(
             '[ENTITLEMENT] Módulo PAID "%s" sem histórico de licença (ever_licensed=false). Desativando e removendo arquivos.',
             $moduleKey
-         ));
+         ) . "\n");
 
          // Desativar se ativo. Se falhar, não segue para desinstalar nem remover arquivos de um
          // módulo que continua ativo (arquivo faltando no boot derruba o GLPI).
@@ -2660,7 +2660,7 @@ class PluginNextoolLicenseValidator {
 
       Toolbox::logInFile('plugin_nextool', sprintf(
          '[ENTITLEMENT] Arquivos removidos: %s', $path
-      ));
+      ) . "\n");
    }
 
    /**
@@ -2714,7 +2714,7 @@ class PluginNextoolLicenseValidator {
                Toolbox::logInFile('plugin_nextool', 'LicenseValidator: alerta #' . $remoteId . " não gravado\n");
             }
          } catch (Throwable $e) {
-            Toolbox::logInFile('plugin_nextool', 'LicenseValidator: falha ao persistir alerta #' . $remoteId . ' - ' . $e->getMessage());
+            Toolbox::logInFile('plugin_nextool', 'LicenseValidator: falha ao persistir alerta #' . $remoteId . ' - ' . $e->getMessage() . "\n");
          }
       }
 
@@ -2738,7 +2738,7 @@ class PluginNextoolLicenseValidator {
             }
          }
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: falha ao revogar alertas - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: falha ao revogar alertas - ' . $e->getMessage() . "\n");
       }
    }
 
@@ -2764,7 +2764,7 @@ class PluginNextoolLicenseValidator {
          Toolbox::logInFile('plugin_nextool', sprintf(
             'LicenseValidator: 401 environment_not_provisioned para %s -- secret local stale; iniciando auto-cura (re-bootstrap do mesmo identifier).',
             $clientIdentifier
-         ));
+         ) . "\n");
 
          $boot = PluginNextoolDistributionClient::bootstrapClientSecret($distributionBaseUrl, $clientIdentifier);
          $secret = isset($boot['secret']) ? trim((string)$boot['secret']) : '';
@@ -2772,7 +2772,7 @@ class PluginNextoolLicenseValidator {
             Toolbox::logInFile('plugin_nextool', sprintf(
                'LicenseValidator: auto-cura falhou (bootstrap sem secret; erro=%s http=%s).',
                (string)($boot['error'] ?? '-'), (string)($boot['http_code'] ?? '-')
-            ));
+            ) . "\n");
             return null;
          }
 
@@ -2788,11 +2788,11 @@ class PluginNextoolLicenseValidator {
             'LicenseValidator: auto-cura OK -- secret re-provisionado para %s%s.',
             $newIdentifier,
             $newIdentifier !== $clientIdentifier ? ' (identidade NOVA por re-enroll)' : ' (mesma identidade)'
-         ));
+         ) . "\n");
 
          return ['identifier' => $newIdentifier, 'secret' => $secret];
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: auto-cura do secret falhou - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: auto-cura do secret falhou - ' . $e->getMessage() . "\n");
          return null;
       }
    }
@@ -2827,7 +2827,7 @@ class PluginNextoolLicenseValidator {
             'expires_at' => $data['date_end'] ?? null,
          ]);
       } catch (Throwable $e) {
-         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: falha ao publicar alerta #' . $remoteId . ' no canal - ' . $e->getMessage());
+         Toolbox::logInFile('plugin_nextool', 'LicenseValidator: falha ao publicar alerta #' . $remoteId . ' no canal - ' . $e->getMessage() . "\n");
       }
    }
 }
