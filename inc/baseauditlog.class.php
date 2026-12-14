@@ -193,6 +193,76 @@ trait PluginNextoolBaseAuditLogBody {
    }
 
    /**
+    * Detalhe de uma linha de log em HTML legível, para a coluna Detalhes da aba Logs dos módulos.
+    *
+    * - De-para (`changes`): uma linha "campo: antes → depois" por campo alterado.
+    * - `no_changes`: "Sem alterações".
+    * - `removed`: "Removido:" e o conteúdo, campo a campo.
+    * - Demais chaves: "chave: valor". Texto que não é JSON sai como texto.
+    *
+    * Valor longo é cortado e o bloco quebra linha: o JSON cru estourava a largura da grade.
+    * Tudo escapado (o Search exibe o retorno como HTML).
+    */
+   public static function detailHtml(mixed $detail): string {
+      if ($detail === null || $detail === '') {
+         return '';
+      }
+      $data = is_array($detail) ? $detail : json_decode((string) $detail, true);
+      if (!is_array($data)) {
+         return '<div class="nextool-log-detail text-break" style="white-space: normal;">'
+            . PluginNextoolCompat::escape(self::shortText((string) $detail, 300)) . '</div>';
+      }
+
+      // Contexto primeiro (id, tela...), como no contrato do logChanges(): `$extra` vem antes do diff.
+      $lines = [];
+      foreach ($data as $key => $value) {
+         if (in_array($key, ['changes', 'no_changes', 'removed'], true)) {
+            continue;
+         }
+         $lines[] = PluginNextoolCompat::escape((string) $key) . ': ' . PluginNextoolCompat::escape(self::detailValue($value));
+      }
+      if (!empty($data['no_changes'])) {
+         $lines[] = '<span class="text-muted">' . PluginNextoolCompat::escape(__('Sem alterações', 'nextool')) . '</span>';
+      }
+      if (isset($data['changes']) && is_array($data['changes'])) {
+         foreach ($data['changes'] as $key => $change) {
+            $from = is_array($change) && array_key_exists('from', $change) ? $change['from'] : null;
+            $to   = is_array($change) && array_key_exists('to', $change) ? $change['to'] : $change;
+            $lines[] = '<strong>' . PluginNextoolCompat::escape((string) $key) . '</strong>: '
+               . PluginNextoolCompat::escape(self::detailValue($from)) . ' &rarr; ' . PluginNextoolCompat::escape(self::detailValue($to));
+         }
+      }
+      if (isset($data['removed'])) {
+         $removed = is_array($data['removed']) ? $data['removed'] : ['' => $data['removed']];
+         $parts = [];
+         foreach ($removed as $key => $value) {
+            $parts[] = ($key === '' || is_int($key) ? '' : PluginNextoolCompat::escape((string) $key) . ': ') . PluginNextoolCompat::escape(self::detailValue($value));
+         }
+         $lines[] = '<strong>' . PluginNextoolCompat::escape(__('Removido', 'nextool')) . '</strong>: ' . implode('; ', $parts);
+      }
+
+      return '<div class="nextool-log-detail text-break" style="white-space: normal;">' . implode('<br>', $lines) . '</div>';
+   }
+
+   /** Valor de uma chave do detalhe em texto curto (vazio, sim/não, lista ou objeto pelo JSON). */
+   private static function detailValue(mixed $value): string {
+      if ($value === null || $value === '') {
+         return '-';
+      }
+      if (is_bool($value)) {
+         return $value ? __('Yes') : __('No');
+      }
+      if (is_array($value) || is_object($value)) {
+         $value = (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+      }
+      return self::shortText((string) $value, 120);
+   }
+
+   private static function shortText(string $text, int $max): string {
+      return mb_strlen($text) > $max ? mb_substr($text, 0, $max - 1) . '…' : $text;
+   }
+
+   /**
     * Forma comparável de um valor para o de-para (texto; array/objeto pelo JSON).
     */
    private static function changeComparable(mixed $value): string {
