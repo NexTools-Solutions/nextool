@@ -61,6 +61,11 @@ class PluginNextoolCloudItilTools {
       'set_pending'      => 'status',
       'list_validations' => 'validate',
       'apply_validation' => 'validate',
+      // Solução e pesquisa de satisfação (6.72): respostas do REQUERENTE ao chamado, o mesmo bit de acompanhar.
+      'list_solutions'   => 'followup',
+      'answer_solution'  => 'followup',
+      'list_surveys'     => 'followup',
+      'answer_survey'    => 'followup',
    ];
 
    /**
@@ -134,6 +139,28 @@ class PluginNextoolCloudItilTools {
             'kind'    => 'write',
             'handler' => [self::class, 'applyValidation'],
             'schema'  => ['args' => ['validation_id' => 'int', 'action' => 'approve|refuse', 'comment' => 'string?']],
+         ],
+         'list_solutions' => [
+            'kind'    => 'read',
+            'handler' => [self::class, 'listSolutions'],
+            'schema'  => ['args' => ['limit' => 'int<=20', 'ticket_id' => 'int?']],
+         ],
+         'answer_solution' => [
+            'kind'    => 'write',
+            'handler' => [self::class, 'answerSolution'],
+            // Recusar exige o motivo (como na tela do GLPI): sem `comment`, `missing_fields`.
+            'schema'  => ['args' => ['ticket_id' => 'int', 'action' => 'approve|refuse', 'comment' => 'string?']],
+         ],
+         'list_surveys' => [
+            'kind'    => 'read',
+            'handler' => [self::class, 'listSurveys'],
+            'schema'  => ['args' => ['limit' => 'int<=20', 'ticket_id' => 'int?']],
+         ],
+         'answer_survey' => [
+            'kind'    => 'write',
+            'handler' => [self::class, 'answerSurvey'],
+            // `satisfaction` de 0 até a escala da entidade (`max_rate` do list_surveys; 5 no GLPI 10).
+            'schema'  => ['args' => ['ticket_id' => 'int', 'satisfaction' => 'int', 'comment' => 'string?']],
          ],
       ];
 
@@ -491,7 +518,20 @@ class PluginNextoolCloudItilTools {
       if (!$ticket->can(-1, CREATE, $input)) {
          return ['created' => false, 'reason' => 'not_allowed'];
       }
-      $id = $ticket->add($input);
+      // O módulo pendingsurvey (bloqueio "hard") impede o usuário com pesquisa pendente de abrir chamado, LANÇANDO
+      // PluginNextoolValidationException de dentro do `add()` (não devolve false). No exec a sessão é a do próprio usuário
+      // (no bot do Teams, 100% API, a conta de serviço não era barrada): o canal precisa do motivo para mandar a pessoa
+      // responder a pesquisa antes, e não um erro de execução.
+      try {
+         $id = $ticket->add($input);
+      } catch (\Throwable $e) {
+         if (!class_exists('PluginNextoolValidationException') || !($e instanceof PluginNextoolValidationException)) {
+            throw $e;
+         }
+         $pendentes = self::pesquisasBloqueando();
+         return $pendentes > 0 ? ['created' => false, 'reason' => 'pending_survey', 'pending_surveys' => $pendentes]
+            : ['created' => false, 'reason' => 'rejected'];
+      }
 
       if (!$id) {
          return ['created' => false, 'reason' => 'rejected'];
@@ -909,6 +949,222 @@ class PluginNextoolCloudItilTools {
       }
 
       return ['items' => $items, 'count' => count($items), 'limit' => $limit];
+   }
+
+   /**
+    * Chamados SOLUCIONADOS cuja solução aguarda a resposta do ator (6.72). Quem pode aprovar é a regra do core
+    * (`canApprove()`: requerente, grupo requerente ou quem abriu), conferida chamado a chamado; a consulta já
+    * corta pelo requerente direto ou pelos grupos dele, pela entidade e pela lixeira.
+    */
+   public static function listSolutions(array $args): array {
+      global $DB;
+      $limit = (int) ($args['limit'] ?? self::LIST_LIMIT);
+      $limit = $limit > 0 ? min($limit, self::LIST_LIMIT) : self::LIST_LIMIT;
+      $uid   = (int) $_SESSION['glpiID'];
+      $where = ['t.is_deleted' => 0, 't.status' => Ticket::SOLVED, getEntitiesRestrictCriteria('t')];
+      if ((int) ($args['ticket_id'] ?? 0) > 0) {
+         $where['t.id'] = (int) $args['ticket_id'];
+      }
+      $it = $DB->request([
+         'SELECT' => ['t.id', 't.name', 't.solvedate'],
+         'FROM'   => 'glpi_tickets AS t',
+         'WHERE'  => $where + [['OR' => self::requerenteCriteria($uid)]],
+         'ORDER'  => 't.solvedate DESC',
+         'LIMIT'  => $limit,
+      ]);
+      $items  = [];
+      $ticket = new Ticket();
+      foreach ($it as $row) {
+         if (!$ticket->getFromDB((int) $row['id']) || !$ticket->canApprove()) {
+            continue;
+         }
+         $sol = self::solucaoEmEspera((int) $row['id']);
+         if ($sol === null) {
+            continue;
+         }
+         $items[] = [
+            'ticket_id'    => (int) $row['id'],
+            'ticket_title' => (string) $row['name'],
+            'solved_at'    => self::iso((string) $row['solvedate']),
+            'solution'     => Toolbox::substr(Glpi\RichText\RichText::getTextFromHtml((string) $sol['content']), 0, 1000),
+         ];
+      }
+
+      return ['items' => $items, 'count' => count($items), 'limit' => $limit];
+   }
+
+   /**
+    * Aprova ou recusa a solução (6.72), pelo caminho da tela do GLPI: um acompanhamento PÚBLICO com
+    * `add_close` (aprova: o core fecha o chamado e marca a solução aceita) ou `add_reopen` (recusa: o core
+    * reabre e marca a solução recusada; o motivo é obrigatório).
+    */
+   public static function answerSolution(array $args): array {
+      $ticketId = (int) ($args['ticket_id'] ?? 0);
+      $action   = (string) ($args['action'] ?? '');
+      $comment  = trim((string) ($args['comment'] ?? ''));
+      if ($ticketId <= 0 || !in_array($action, ['approve', 'refuse'], true) || ($action === 'refuse' && $comment === '')) {
+         return ['answered' => false, 'reason' => 'missing_fields'];
+      }
+      $ticket = new Ticket();
+      if (!$ticket->getFromDB($ticketId) || (int) $ticket->fields['is_deleted'] === 1 || !$ticket->can($ticketId, READ)
+         || !$ticket->canApprove() || (int) $ticket->fields['status'] !== Ticket::SOLVED || self::solucaoEmEspera($ticketId) === null) {
+         return ['answered' => false, 'reason' => 'not_allowed'];
+      }
+      $input = [
+         'itemtype'   => 'Ticket',
+         'items_id'   => $ticketId,
+         'content'    => $comment !== '' ? self::richText($comment) : '',
+         'is_private' => 0,
+         'users_id'   => (int) $_SESSION['glpiID'],
+      ];
+      $input[$action === 'approve' ? 'add_close' : 'add_reopen'] = 1;
+      $id = (new ITILFollowup())->add($input);
+      // Relê: o status novo é o que diz se o core aceitou (fechado ao aprovar; fora de Solucionado ao recusar).
+      if (!$id || !$ticket->getFromDB($ticketId)) {
+         return ['answered' => false, 'reason' => 'rejected'];
+      }
+      $status = (int) $ticket->fields['status'];
+      if (($action === 'approve' && $status !== Ticket::CLOSED) || ($action === 'refuse' && $status === Ticket::SOLVED)) {
+         return ['answered' => false, 'reason' => 'rejected', 'followup_id' => (int) $id];
+      }
+
+      return ['answered' => true, 'action' => $action, 'ticket_id' => $ticketId, 'status' => $status,
+         'status_label' => Ticket::getStatus($status)];
+   }
+
+   /**
+    * Pesquisas de satisfação em aberto do ator (6.72): sem resposta, já começadas, dentro do prazo da entidade
+    * (`inquest_duration`, 0 = sem prazo) e que o core deixa responder (`canUpdateItem()`: requerente, grupo
+    * requerente ou quem abriu com o direito de pesquisa). `max_rate` é a escala da entidade (5 no GLPI 10).
+    */
+   public static function listSurveys(array $args): array {
+      global $DB;
+      $limit = (int) ($args['limit'] ?? self::LIST_LIMIT);
+      $limit = $limit > 0 ? min($limit, self::LIST_LIMIT) : self::LIST_LIMIT;
+      $uid   = (int) $_SESSION['glpiID'];
+      $st    = TicketSatisfaction::getTable();
+      // Só chamado FECHADO: a pesquisa nasce no fechamento, e é o critério do GLPI e do módulo pendingsurvey (um chamado
+      // reaberto depois da pesquisa não conta como pendente).
+      $where = ["$st.date_answered" => null, "$st.date_begin" => ['<=', $_SESSION['glpi_currenttime'] ?? date('Y-m-d H:i:s')],
+         't.is_deleted' => 0, 't.status' => Ticket::CLOSED, getEntitiesRestrictCriteria('t')];
+      if ((int) ($args['ticket_id'] ?? 0) > 0) {
+         $where['t.id'] = (int) $args['ticket_id'];
+      }
+      $it = $DB->request([
+         'SELECT'     => ["$st.id", "$st.tickets_id", "$st.date_begin", 't.name', 't.entities_id'],
+         'FROM'       => $st,
+         'INNER JOIN' => ['glpi_tickets AS t' => ['ON' => [$st => 'tickets_id', 't' => 'id']]],
+         'WHERE'      => $where + [['OR' => self::requerenteCriteria($uid)]],
+         'ORDER'      => "$st.date_begin DESC",
+         'LIMIT'      => $limit,
+      ]);
+      $items = [];
+      $sat   = new TicketSatisfaction();
+      foreach ($it as $row) {
+         // O índice da pesquisa é o `tickets_id` (getIndexName), não o `id`: ler pelo chamado.
+         if (!$sat->getFromDBByCrit(['tickets_id' => (int) $row['tickets_id']]) || !$sat->canUpdateItem() || self::pesquisaVencida($row)) {
+            continue;
+         }
+         $items[] = [
+            'ticket_id'    => (int) $row['tickets_id'],
+            'ticket_title' => (string) $row['name'],
+            'since'        => self::iso((string) $row['date_begin']),
+            'max_rate'     => self::escalaPesquisa((int) $row['entities_id']),
+         ];
+      }
+
+      return ['items' => $items, 'count' => count($items), 'limit' => $limit];
+   }
+
+   /** Responde a pesquisa (6.72): nota de 0 a `max_rate` e comentário opcional (o core decide se é obrigatório). */
+   public static function answerSurvey(array $args): array {
+      $ticketId = (int) ($args['ticket_id'] ?? 0);
+      $nota     = $args['satisfaction'] ?? null;
+      $comment  = trim((string) ($args['comment'] ?? ''));
+      if ($ticketId <= 0 || !is_int($nota)) {
+         return ['answered' => false, 'reason' => 'missing_fields'];
+      }
+      $sat = new TicketSatisfaction();
+      $ticket = new Ticket();
+      if (!$ticket->getFromDB($ticketId) || (int) $ticket->fields['is_deleted'] === 1 || !$ticket->can($ticketId, READ)
+         || (int) $ticket->fields['status'] !== Ticket::CLOSED
+         || !$sat->getFromDBByCrit(['tickets_id' => $ticketId]) || $sat->fields['date_answered'] !== null
+         || !$sat->canUpdateItem()
+         || self::pesquisaVencida(['date_begin' => $sat->fields['date_begin'], 'entities_id' => $ticket->fields['entities_id']])) {
+         return ['answered' => false, 'reason' => 'not_allowed'];
+      }
+      $max = self::escalaPesquisa((int) $ticket->fields['entities_id']);
+      if ($nota < 0 || $nota > $max) {
+         return ['answered' => false, 'reason' => 'invalid_field', 'max_rate' => $max];
+      }
+      // O índice da pesquisa é o `tickets_id` (getIndexName): o update vai por ele.
+      $ok = $sat->update([$sat->getIndexName() => (int) $sat->fields[$sat->getIndexName()], 'satisfaction' => $nota,
+         'comment' => Toolbox::substr($comment, 0, self::MAX_CONTENT)]);
+      // Relê: comentário obrigatório para nota baixa (configuração da entidade) faz o core recusar sem erro.
+      if (!$ok || !$sat->getFromDBByCrit(['tickets_id' => $ticketId]) || $sat->fields['date_answered'] === null) {
+         return ['answered' => false, 'reason' => 'rejected', 'comment_required' => $comment === ''];
+      }
+
+      return ['answered' => true, 'ticket_id' => $ticketId, 'satisfaction' => $nota, 'max_rate' => $max];
+   }
+
+   /** Quantas pesquisas pendentes do ator barram a abertura de chamado no módulo pendingsurvey (0 = não barram). */
+   private static function pesquisasBloqueando(): int {
+      try {
+         $m = class_exists('PluginNextoolModuleManager') ? PluginNextoolModuleManager::getInstance()->getModule('pendingsurvey') : null;
+         if (!$m || !$m->isEnabled() || !method_exists($m, 'shouldBlock')) {
+            return 0;
+         }
+         $r = (array) $m->shouldBlock((int) Session::getLoginUserID());
+         return ($r['level'] ?? '') === 'hard' ? max(1, (int) ($r['count'] ?? 0)) : 0;
+      } catch (\Throwable $e) {
+         return 0;
+      }
+   }
+
+   /** Critério "sou requerente": o usuário ou um grupo dele como requerente, ou quem abriu o chamado. */
+   private static function requerenteCriteria(int $uid): array {
+      // QuerySubQuery mudou de namespace no GLPI 11 (Glpi\DBAL); o artefato roda nos dois.
+      $QuerySubQuery = class_exists('Glpi\\DBAL\\QuerySubQuery') ? 'Glpi\\DBAL\\QuerySubQuery' : 'QuerySubQuery';
+      $or = [
+         't.users_id_recipient' => $uid,
+         't.id' => new $QuerySubQuery(['SELECT' => 'tickets_id', 'FROM' => 'glpi_tickets_users',
+            'WHERE' => ['users_id' => $uid, 'type' => CommonITILActor::REQUESTER]]),
+      ];
+      $grupos = array_values(array_filter(array_map('intval', (array) ($_SESSION['glpigroups'] ?? []))));
+      if ($grupos !== []) {
+         $or[] = ['t.id' => new $QuerySubQuery(['SELECT' => 'tickets_id', 'FROM' => 'glpi_groups_tickets',
+            'WHERE' => ['groups_id' => $grupos, 'type' => CommonITILActor::REQUESTER]])];
+      }
+
+      return $or;
+   }
+
+   /** A solução mais recente do chamado, se ainda estiver em espera; null se não houver. */
+   private static function solucaoEmEspera(int $ticketId): ?array {
+      global $DB;
+      $row = $DB->request(['FROM' => ITILSolution::getTable(), 'WHERE' => ['itemtype' => 'Ticket', 'items_id' => $ticketId],
+         'ORDER' => 'id DESC', 'LIMIT' => 1])->current();
+
+      return $row !== null && (int) $row['status'] === CommonITILValidation::WAITING ? $row : null;
+   }
+
+   /** Escala da pesquisa na entidade: `inquest_max_rate` (GLPI 11+); 5 sem a configuração (GLPI 10). */
+   private static function escalaPesquisa(int $entitiesId): int {
+      if (PluginNextoolCompat::glpiMajor() < 11) {
+         return 5;
+      }
+      $v = (int) Entity::getUsedConfig('inquest_config', $entitiesId, 'inquest_max_rate');
+
+      return $v >= 2 && $v <= 10 ? $v : 5;
+   }
+
+   /** Prazo da pesquisa vencido (`inquest_duration` em dias; 0 = sem prazo)? */
+   private static function pesquisaVencida(array $row): bool {
+      $dias = (int) Entity::getUsedConfig('inquest_config', (int) ($row['entities_id'] ?? 0), 'inquest_duration');
+      $ini  = strtotime((string) ($row['date_begin'] ?? ''));
+
+      return $dias > 0 && $ini !== false && time() > $ini + $dias * DAY_TIMESTAMP;
    }
 
    /**
