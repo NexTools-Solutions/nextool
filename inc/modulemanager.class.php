@@ -187,6 +187,17 @@ class PluginNextoolModuleManager {
    private const UPGRADE_RETRY_LADDER = [60, 300, 900, 3600, 21600];
    /** Falhas iguais consecutivas antes de avisar o admin na aba Novidades. */
    private const UPGRADE_ALERT_THRESHOLD = 3;
+
+   /**
+    * Teto de reconciliações de schema do CAMINHO A (versão do banco == disco, marker ausente)
+    * por requisição (#328). Cada uma roda o upgrade() idempotente do módulo; sem o teto, a
+    * primeira carga depois de um purge de cache ou de uma base nova rodaria o upgrade() de
+    * todos os módulos instalados num request só. O resto converge nos próximos requests.
+    */
+   private const SCHEMA_RECONCILE_PER_REQUEST = 3;
+
+   /** @var array<string, string> impressão digital dos arquivos de migração, por módulo (cache da requisição) */
+   private array $schemaFingerprints = [];
    /** Memo por request do context de estado de upgrade (null = ainda não lido). */
    private ?array $upgradeStateCache = null;
 
@@ -1772,9 +1783,6 @@ class PluginNextoolModuleManager {
          ['module_key' => $moduleKey]
       );
       $this->writeSchemaMarker($moduleKey, (string) $diskVersion);
-      if ($dbVersion !== null && $dbVersion !== '' && $dbVersion !== $diskVersion) {
-         @unlink($this->schemaMarkerPath($moduleKey, $dbVersion)); // higiene do marker antigo
-      }
 
       $this->clearCache();
       $this->refreshModules();
@@ -2246,8 +2254,29 @@ class PluginNextoolModuleManager {
     * dispara uma reverificação idempotente no próximo boot (feature, não bug).
     */
    private function schemaMarkerPath(string $moduleKey, string $version): string {
-      $safe = preg_replace('/[^A-Za-z0-9_.-]/', '_', $moduleKey . '_' . $version);
+      $safe = preg_replace('/[^A-Za-z0-9_.-]/', '_', $moduleKey . '_' . $version . '_' . $this->schemaFingerprint($moduleKey));
       return $this->cachePath . '/nextool_modschema_' . $safe;
+   }
+
+   /**
+    * Impressão digital dos arquivos que carregam migração do módulo (#328): classe principal,
+    * module.json, install.sql e upgrade.sql (data de modificação + tamanho, sem ler conteúdo:
+    * 4 stat por módulo). Entra no nome do marker, então arquivos trocados SEM mudar a versão
+    * (FTP, restore de pasta, deploy manual, runtime-first no DEV) invalidam o marker e o
+    * caminho A reconcilia uma vez. Migração em outro arquivo do módulo não entra na conta: o
+    * padrão é a DDL ficar na classe principal ou nos .sql.
+    */
+   private function schemaFingerprint(string $moduleKey): string {
+      if (isset($this->schemaFingerprints[$moduleKey])) {
+         return $this->schemaFingerprints[$moduleKey];
+      }
+      $dir   = rtrim((string) $this->modulesPath, '/') . '/' . $moduleKey;
+      $parts = [];
+      foreach (['inc/' . $moduleKey . '.class.php', 'module.json', 'sql/install.sql', 'sql/upgrade.sql'] as $rel) {
+         $st      = @stat($dir . '/' . $rel);
+         $parts[] = $st ? ($st['mtime'] . ':' . $st['size']) : '-';
+      }
+      return $this->schemaFingerprints[$moduleKey] = substr(md5(implode('|', $parts)), 0, 12);
    }
 
    private function hasSchemaMarker(string $moduleKey, string $version): bool {
@@ -2255,7 +2284,16 @@ class PluginNextoolModuleManager {
    }
 
    private function writeSchemaMarker(string $moduleKey, string $version): void {
-      @file_put_contents($this->schemaMarkerPath($moduleKey, $version), date('c'), LOCK_EX);
+      $path = $this->schemaMarkerPath($moduleKey, $version);
+      // Higiene: markers de outra versão ou de outra impressão digital do MESMO módulo não
+      // valem mais (chaves de módulo não têm "_", então o prefixo não pega outro módulo).
+      $safeKey = preg_replace('/[^A-Za-z0-9_.-]/', '_', $moduleKey);
+      foreach ((array) glob($this->cachePath . '/nextool_modschema_' . $safeKey . '_*') as $old) {
+         if ($old !== $path) {
+            @unlink($old);
+         }
+      }
+      @file_put_contents($path, date('c'), LOCK_EX);
    }
 
    /**
@@ -2552,6 +2590,8 @@ class PluginNextoolModuleManager {
       // passa a responder da memoria (achado de perf 2026-06-30).
       $this->preloadModuleRowCache();
 
+      $reconciledThisRequest = 0; // caminho A, ver SCHEMA_RECONCILE_PER_REQUEST
+
       foreach ($this->modules as $moduleKey => $module) {
          $diskVersion = $module->getVersion();
          if ($diskVersion === null || $diskVersion === '') {
@@ -2577,51 +2617,41 @@ class PluginNextoolModuleManager {
          // CAMINHO A: banco JÁ em dia com o disco (version igual).
          // Não basta dar 'continue': o schema pode ter ficado atrás (bump sem
          // migração por caminho não-guardado, FTP, SQL manual, restore). Roda
-         // a migração idempotente do módulo UMA VEZ por versão de disco, gated
-         // por marker de arquivo -> regime permanente custa 1 is_file/módulo.
+         // a migração idempotente do módulo UMA VEZ por versão de disco E por
+         // impressão digital dos arquivos de migração (#328), gated por marker de
+         // arquivo -> regime permanente custa 4 stat + 1 is_file por módulo.
          // ----------------------------------------------------------------
          if ($dbVersion === $diskVersion) {
             if ($this->hasSchemaMarker($moduleKey, $diskVersion)) {
                continue; // schema já confirmado para esta versão: fast-path
             }
-            // A classe de drift possível aqui é ESPECÍFICA: colunas/índices
-            // incrementais adicionados por runMigrations() cuja migração nunca
-            // rodou (bump sem upgrade, FTP, SQL manual). Rodamos SÓ runMigrations()
-            // -- não o upgrade()/install() inteiro: install() re-semeia singletons
-            // (INSERT IGNORE) e re-registra cron, gerando ruído e custo à toa. Um
-            // módulo SEM runMigrations() tem o schema todo no install.sql (criado no
-            // install), então não há drift incremental a curar: só marca.
-            $healed = true;
-            // is_callable, não method_exists: um runMigrations() protected (caso real:
-            // geolocation) passa no method_exists, estoura Error na chamada e o guard
-            // registra "NÃO reconciliado" em TODO boot sem nunca convergir.
-            if (is_callable([$module, 'runMigrations'])) {
-               // A Migration do GLPI ecoa a tela de progresso ("Tarefa concluída. (0 segundo)")
-               // direto no HTML (Migration::outputMessageToHtml -> <p class="center">). Este guard
-               // roda em BACKGROUND no carregamento da página (não é ação do usuário), então
-               // capturamos e descartamos esse output para não vazar uma mensagem fixa na UI
-               // (bug: "mensagem travada no hero" após desinstalar, no GLPI 10). A migração em si
-               // (as queries de schema) roda normalmente -- só o eco visual é suprimido.
-               $obLevel = ob_get_level();
-               ob_start(static function () { return ''; }); // handler descarta (imune ao ob_flush da Migration)
-               try {
-                  $module->runMigrations();
-                  self::closeOutputBufferTo($obLevel);
-                  Toolbox::logInFile('plugin_nextool', sprintf(
-                     "[ModuleManager] schema-drift guard: %s v%s reconciliado (runMigrations idempotente aplicado)\n",
-                     $moduleKey, $diskVersion
-                  ));
-               } catch (\Throwable $e) {
-                  self::closeOutputBufferTo($obLevel);
-                  $healed = false;
-                  Toolbox::logInFile('plugin_nextool', sprintf(
-                     "[ModuleManager] schema-drift guard: %s v%s NÃO reconciliado (runMigrations falhou: %s) -- schema pode estar ATRÁS da versão registrada\n",
-                     $moduleKey, $diskVersion, $e->getMessage()
-                  ));
-               }
+            // Drift possível aqui (#328): o schema ficou atrás do código sem a versão mudar
+            // (bump sem migração, FTP, restore de pasta, deploy manual, runtime-first). A
+            // migração do módulo mora em três lugares: upgrade.sql, install.sql (tabela
+            // nova) e o upgrade()/runMigrations() da classe. Rodamos o MESMO upgrade()
+            // idempotente do caminho B (que já roda em toda atualização de versão), com o
+            // lock, o backoff e o registro de falha dele. Antes rodava só o runMigrations()
+            // e o resto nunca era reconciliado (servicecatalog, geolocation e subtaskflow
+            // no GLPI 12 de teste, 14/12/2026).
+            if ($this->isUpgradeBackoffActive($moduleKey)) {
+               continue; // falha recente: espera a janela, sem marker
             }
-            if ($healed) {
+            if ($reconciledThisRequest >= self::SCHEMA_RECONCILE_PER_REQUEST) {
+               continue; // teto da requisição: o próximo request continua
+            }
+            $reconciledThisRequest++;
+            if ($this->runModuleUpgradeSafely($module, $dbVersion, $diskVersion, $moduleKey)) {
+               $this->runSchemaGuard($moduleKey);
                $this->writeSchemaMarker($moduleKey, $diskVersion);
+               Toolbox::logInFile('plugin_nextool', sprintf(
+                  "[ModuleManager] schema-drift guard: %s v%s reconciliado (upgrade idempotente aplicado)\n",
+                  $moduleKey, $diskVersion
+               ));
+            } else {
+               Toolbox::logInFile('plugin_nextool', sprintf(
+                  "[ModuleManager] schema-drift guard: %s v%s NÃO reconciliado (upgrade falhou; nova tentativa após o backoff) -- schema pode estar ATRÁS da versão registrada\n",
+                  $moduleKey, $diskVersion
+               ));
             }
             continue;
          }
@@ -2672,9 +2702,6 @@ class PluginNextoolModuleManager {
          // gravamos marker para não mascarar uma eventual necessidade de heal.
          if ($isUpgrade) {
             $this->writeSchemaMarker($moduleKey, $diskVersion);
-         }
-         if ($dbVersion !== null && $dbVersion !== '' && $dbVersion !== $diskVersion) {
-            @unlink($this->schemaMarkerPath($moduleKey, $dbVersion)); // higiene do marker antigo
          }
 
          Toolbox::logInFile('plugin_nextool', sprintf(

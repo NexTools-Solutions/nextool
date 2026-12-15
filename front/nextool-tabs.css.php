@@ -108,3 +108,49 @@ header('Cache-Control: public, max-age=3600');
    border-color: var(--tblr-primary, #206bc4);
    box-shadow: 0 0 0 3px rgba(var(--tblr-primary-rgb, 32, 107, 196), .15);
 }
+
+/*
+ * Ações dos módulos na barra de ações do chamado (layouts DIVIDIDO e MESCLADO).
+ * Cada ação de módulo tem a SUA cor, em degradê como o AI Assist (da cor para um tom mais claro,
+ * 135°), com texto branco e hover mais escuro.
+ *
+ * Contrato com os módulos: o módulo declara a cor no botão com a variável --nxa-bg (e mantém uma
+ * background-color chapada como reserva). A regra de degradê abaixo só vale quando a variável
+ * existe: sem ela o background-image fica inválido e cai para "none", e o botão continua chapado.
+ * Assim base nova + módulo antigo, ou base antiga + módulo novo, seguem como antes.
+ *
+ * Cores em uso (não repetir): roxo (AI Assist), ardósia (Iniciar Tempo), verde e azul-claro
+ * (WhatsApp e Telegram), vermelho (Cancelar fluxo) e a paleta abaixo; amarelo, azul-claro e
+ * verdes pastel são das ações nativas do GLPI.
+ */
+.dropdown-item:where(#itil-footer .answer-action[class*="action-nextool_"]),
+.dropdown-item:where(#itil-footer .answer-action[class*="action-nextool_"]):is(:hover, :focus, :active) {
+   background-color: var(--tblr-primary, #206bc4);
+   color: var(--tblr-primary-fg, #fff);
+}
+
+#itil-footer .answer-action[class*="action-nextool_"] {
+   background-image: linear-gradient(135deg,
+      var(--nxa-bg) 0%,
+      color-mix(in srgb, var(--nxa-bg) 80%, #fff) 50%,
+      color-mix(in srgb, var(--nxa-bg) 62%, #fff) 100%);
+}
+#itil-footer .answer-action[class*="action-nextool_"]:is(:hover, :focus, :active) {
+   background-image: linear-gradient(135deg,
+      color-mix(in srgb, var(--nxa-bg) 82%, #000) 0%,
+      var(--nxa-bg) 50%,
+      color-mix(in srgb, var(--nxa-bg) 80%, #fff) 100%);
+}
+
+/* Paleta dos módulos sem CSS próprio na barra (os demais declaram a cor no próprio CSS). */
+#itil-footer .answer-action.action-nextool_approvalflow_start { --nxa-bg: #c2255c; }  /* Fluxo de aprovação: rosa */
+#itil-footer .answer-action.action-nextool_workflow_start     { --nxa-bg: #0b7285; }  /* Iniciar fluxo: petróleo */
+#itil-footer .answer-action.action-nextool_escalate           { --nxa-bg: #d9480f; }  /* Escalar: laranja */
+#itil-footer .answer-action.action-nextool_azuredevops_card   { --nxa-bg: #0063b1; }  /* Card DevOps: azul Azure */
+
+#itil-footer .answer-action:is(.action-nextool_approvalflow_start, .action-nextool_workflow_start, .action-nextool_escalate, .action-nextool_azuredevops_card),
+#itil-footer .answer-action:is(.action-nextool_approvalflow_start, .action-nextool_workflow_start, .action-nextool_escalate, .action-nextool_azuredevops_card):is(:hover, :focus, :active) {
+   background-color: var(--nxa-bg);
+   border-color: transparent;
+   color: #fff;
+}

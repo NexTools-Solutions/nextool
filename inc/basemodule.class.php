@@ -546,6 +546,11 @@ abstract class PluginNextoolBaseModule {
     * EXISTS é MariaDB-only -- 1064 no MySQL 8 -- e o SQL cru não tem o shim G10).
     * Para migrations destrutivas raras, sobrescreva este método no módulo.
     *
+    * Contrato (#328): o ModuleManager roda este método também SEM a versão mudar, uma vez
+    * por versão + impressão digital dos arquivos de migração (cópia por FTP, restore de
+    * pasta, deploy manual). Por isso ele tem de ser idempotente e a DDL não pode depender
+    * de $currentVersion (uma condição de versão faria a reconciliação pular a migração).
+    *
     * @param string|null $currentVersion
     * @param string|null $targetVersion
     * @return bool
