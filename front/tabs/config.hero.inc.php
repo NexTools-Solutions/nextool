@@ -130,7 +130,7 @@ $nextoolHeroHideAccountLink = !empty($nextoolHeroHideAccountLink) || !PluginNext
             <?php if (PluginNextoolPermissionManager::canBase(PluginNextoolPermissionManager::BASE_SEND_CONTACT)): ?>
             <button type="button" class="btn btn-light btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#nextool-support-modal"><i class="ti ti-lifebuoy me-1"></i><?php echo __('Suporte', 'nextool'); ?></button>
             <?php endif; ?>
-            <a href="<?php echo PluginNextoolCompat::escape(NEXTOOL_WHATSAPP_URL); ?>" target="_blank" rel="noopener" class="btn btn-light btn-sm"><i class="ti ti-brand-whatsapp me-1"></i><?php echo __('WhatsApp', 'nextool'); ?></a>
+            <a href="<?php echo PluginNextoolCompat::escape(PluginNextoolContact::whatsappUrl('Olá, gostaria de falar sobre os produtos da Nextools.')); ?>" target="_blank" rel="noopener" class="btn btn-light btn-sm"><i class="ti ti-brand-whatsapp me-1"></i><?php echo __('WhatsApp', 'nextool'); ?></a>
             <a href="<?php echo PluginNextoolCompat::escape(NEXTOOL_BOOKING_URL); ?>" target="_blank" rel="noopener" class="btn btn-light btn-sm"><i class="ti ti-calendar-event me-1"></i><?php echo __('Agendar uma conversa', 'nextool'); ?></a>
             <a href="<?php echo PluginNextoolCompat::escape(NEXTOOL_SITE_URL); ?>" target="_blank" rel="noopener" class="btn btn-light btn-sm"><i class="ti ti-world me-1"></i><?php echo __('Site', 'nextool'); ?></a>
             <?php

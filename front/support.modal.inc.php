@@ -34,9 +34,8 @@ $nxSupportLinked  = ((string) (Config::getConfigurationValues('plugin:nextool_ac
 $nxSupportReport  = PluginNextoolPermissionManager::canManageAdminTabs();
 $nxSupportUrgent  = PluginNextoolSupportReport::hasActiveLicense();
 $nxSupportEnv     = (string) (PluginNextoolConfig::getDistributionSettings()['client_identifier'] ?? '');
-parse_str((string) parse_url(NEXTOOL_WHATSAPP_URL, PHP_URL_QUERY), $nxSupportWaQuery);
-$nxSupportPhone   = preg_replace('/\D/', '', (string) ($nxSupportWaQuery['phone'] ?? ''));
-$nxSupportUrgentUrl = 'https://api.whatsapp.com/send?phone=' . $nxSupportPhone . '&text=' . rawurlencode(
+// Número do portal (bloco `contact` do /validate), com o padrão do setup.php enquanto não chega.
+$nxSupportUrgentUrl = PluginNextoolContact::whatsappUrl(
    sprintf(__('Olá! Preciso de suporte URGENTE no NexTool (ambiente %s): ', 'nextool'), $nxSupportEnv !== '' ? $nxSupportEnv : '-')
 );
 $nxSupportEndpoint = PluginNextoolCompat::webDir() . '/ajax/support.php';

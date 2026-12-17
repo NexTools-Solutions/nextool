@@ -17,7 +17,7 @@
  * Texto: escape sempre. Destaque no título com *asteriscos* ("Senha não é *texto de chamado*."),
  * que o tradutor mantém; nada de HTML vindo do módulo.
  * Botão (cta): ['label' => ..., 'whatsapp' => 'mensagem pronta'] abre o WhatsApp comercial
- * (número do NEXTOOL_WHATSAPP_URL); ou ['label' => ..., 'url' => 'https://...'] (no site da NexTool
+ * (número do PluginNextoolContact, configurado no portal); ou ['label' => ..., 'url' => 'https://...'] (no site da NexTool
  * ganha UTM do módulo e da tela). Rodapé: link com 'href' e atributos de uma lista fechada
  * (data-bs-toggle, data-bs-target, aria-controls); 'href' aceita '#âncora', caminho do próprio GLPI ('/...') ou https.
  *
@@ -25,7 +25,7 @@
  * momento, nunca em tela de uso diário. Título na Fraunces EMBUTIDA no plugin (front/offerfont.php,
  * licença OFL), nunca do Google Fonts: carregar fonte externa no GLPI do cliente vazaria o IP de cada usuário.
  *
- * Piso PHP 8.0 (GLPI 10); sem dependência de outra classe do plugin além do PluginNextoolCompat.
+ * Piso PHP 8.0 (GLPI 10); depende só do PluginNextoolCompat e do PluginNextoolContact (número do WhatsApp).
  * -------------------------------------------------------------------------
  * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
  * @copyright 2025 Richard Loureiro
@@ -43,7 +43,6 @@ class PluginNextoolOfferBanner {
    /** CSS e JS saem uma vez por resposta (várias ofertas na mesma tela não repetem). */
    private static bool $assetsPrinted = false;
 
-   private const WHATSAPP_PHONE = '5532984692962';
    private const SITE_HOST      = 'nextoolsolutions.com';
    private const LINK_ATTRS     = ['data-bs-toggle', 'data-bs-target', 'aria-controls'];
 
@@ -200,16 +199,9 @@ class PluginNextoolOfferBanner {
       return $out . '</p>';
    }
 
-   /** WhatsApp comercial da NexTool com mensagem pronta (número do NEXTOOL_WHATSAPP_URL da base). */
+   /** WhatsApp comercial da NexTool com mensagem pronta (número do PluginNextoolContact, configurado no portal). */
    public static function whatsappUrl(string $text): string {
-      $phone = self::WHATSAPP_PHONE;
-      if (defined('NEXTOOL_WHATSAPP_URL')) {
-         parse_str((string) parse_url((string) NEXTOOL_WHATSAPP_URL, PHP_URL_QUERY), $q);
-         if (!empty($q['phone']) && ctype_digit((string) $q['phone'])) {
-            $phone = (string) $q['phone'];
-         }
-      }
-      return 'https://api.whatsapp.com/send?' . http_build_query(['phone' => $phone, 'text' => $text]);
+      return PluginNextoolContact::whatsappUrl($text);
    }
 
    /** Só https; no site da NexTool acrescenta UTM (módulo = campanha, tela = conteúdo). */

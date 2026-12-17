@@ -1197,6 +1197,12 @@ class PluginNextoolLicenseValidator {
             self::persistEcosystemStats($responseData['ecosystem_stats']);
          }
 
+         // WhatsApp comercial configurado no portal (bloco `contact`): trocar o número não pede release. Só numa
+         // validação real; ausência ou valor inválido não apaga o guardado.
+         if ($httpCode === 200 && isset($responseData['contact']) && is_array($responseData['contact'])) {
+            PluginNextoolContact::persist($responseData['contact']);
+         }
+
          // Anúncio antes do download de módulo gratuito (nextool-dev#283). O servidor só manda o bloco com anúncio
          // vigente, então numa validação REAL (HTTP 200 com `valid`) a ausência quer dizer "nenhum": limpa. Em 401, 429
          // ou 5xx com corpo nada muda. O ack só vem quando o servidor gravou as métricas enviadas.

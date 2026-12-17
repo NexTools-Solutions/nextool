@@ -40,7 +40,7 @@ if (is_file(__DIR__ . '/inc/compat.class.php')) {
 }
 
 /** Versão do plugin (usada em plugin_version_nextool e migrations) */
-define('PLUGIN_NEXTOOL_VERSION', '6.72.0');
+define('PLUGIN_NEXTOOL_VERSION', '6.73.0');
 
 /** GLPI mínimo e máximo suportados (requisitos oficiais Teclib/marketplace) */
 define('PLUGIN_NEXTOOL_MIN_GLPI_VERSION', '10.0.0');
@@ -50,7 +50,10 @@ define('PLUGIN_NEXTOOL_MAX_GLPI_VERSION', '12.0.99');
 define('NEXTOOL_AUTHOR_NAME', 'Richard Loureiro');
 define('NEXTOOL_AUTHOR_URL', 'https://linkedin.com/in/richard-ti/');
 define('NEXTOOL_SITE_URL', 'https://nextoolsolutions.com');
-define('NEXTOOL_WHATSAPP_URL', 'https://api.whatsapp.com/send?phone=5532984692962&text=Ol%C3%A1%2C%20gostaria%20de%20falar%20sobre%20os%20produtos%20da%20Nextools.');
+/** WhatsApp comercial PADRÃO: vale até o /validate trazer o número configurado no portal (PluginNextoolContact). */
+define('NEXTOOL_WHATSAPP_PHONE', '5532991620244');
+/** Legado: módulos antigos leem o número daqui. Código novo usa PluginNextoolContact::whatsappUrl(). */
+define('NEXTOOL_WHATSAPP_URL', 'https://api.whatsapp.com/send?phone=' . NEXTOOL_WHATSAPP_PHONE . '&text=Ol%C3%A1%2C%20gostaria%20de%20falar%20sobre%20os%20produtos%20da%20Nextools.');
 define('NEXTOOL_BOOKING_URL', 'https://nextoolsolutions.com/agenda');
 // Solicitações do cliente no portal: o atendimento é aberto pelo popup Suporte e acompanhado aqui.
 define('NEXTOOL_PORTAL_SUPPORT_URL', 'https://app.nextoolsolutions.com/painel/solicitacoes');
@@ -905,6 +908,21 @@ function plugin_init_nextool() {
 
             // Registra menus de módulos ativos via getMenuRegistration()
             foreach ($manager->getActiveModules() as $moduleKey => $module) {
+               // Relatórios do módulo em "Ferramentas > Relatórios" (gancho nativo `reports`, grupo
+               // "NexTool"). O módulo já devolve só o que o perfil pode ver; caminho fora do roteador
+               // de módulos é descartado. Falha de um módulo não derruba os outros.
+               if (method_exists($module, 'getReportPages')) {
+                  try {
+                     foreach ((array) $module->getReportPages() as $page => $label) {
+                        if (!is_string($page) || strpos($page, 'front/modules.php?module=' . $moduleKey . '&') !== 0) {
+                           continue;
+                        }
+                        $PLUGIN_HOOKS['reports']['nextool'][$page] = sprintf('%s - %s', (string) $module->getName(), (string) $label);
+                     }
+                  } catch (\Throwable $e) {
+                     Toolbox::logInFile('plugin_nextool', sprintf('[Reports] %s: %s', $moduleKey, $e->getMessage()) . "\n");
+                  }
+               }
                if (method_exists($module, 'getMenuRegistration')) {
                   $reg = $module->getMenuRegistration();
                   if (is_array($reg) && !empty($reg['key']) && !empty($reg['class'])) {

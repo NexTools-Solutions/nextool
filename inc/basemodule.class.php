@@ -511,6 +511,23 @@ abstract class PluginNextoolBaseModule {
    }
 
    /**
+    * Relatórios do módulo na tela nativa "Ferramentas > Relatórios" do GLPI.
+    *
+    * O GLPI agrupa os relatórios de plugin pelo NOME do plugin (grupo "NexTool") e só mostra o
+    * menu Relatórios a quem tem o direito nativo `reports`. A base repassa ao gancho `reports`
+    * apenas o que o módulo devolver: o módulo filtra aqui pela PRÓPRIA permissão (o GLPI não
+    * confere nada além do direito nativo). Só entram módulos instalados e ativos.
+    *
+    * A chave é o caminho relativo ao diretório do plugin base, pelo roteador de módulos
+    * (`front/modules.php?module=<chave>&file=<arquivo>.php`). Base antiga não chama este método.
+    *
+    * @return array<string,string> [caminho => rótulo]
+    */
+   public function getReportPages(): array {
+      return [];
+   }
+
+   /**
     * Instalação do módulo
     * Cria tabelas, insere dados iniciais, etc.
     * 
