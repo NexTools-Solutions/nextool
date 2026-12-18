@@ -17,7 +17,6 @@ declare(strict_types=1);
  * (PluginNextoolModuleChrome::diagnosticButtons) pede este HTML a ajax/support.php (action=modal) e abre com o
  * módulo já escolhido (window.nextoolSupportOpen). Com um módulo em "Sobre o quê?", o relatório leva o
  * diagnóstico dele.
- * Desenho: /data/relatorios/suporte-no-plugin-2026-10-09/desenho.md
  *
  * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
  * @license GPLv3+

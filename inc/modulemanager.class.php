@@ -805,20 +805,30 @@ class PluginNextoolModuleManager {
     * Ativa um módulo
     * 
     * @param string $moduleKey Chave do módulo
+    * @param array<string, mixed> $context Contexto extra do log da ação (ex.: ['channel' => 'api'])
     * @return array ['success' => bool, 'message' => string]
     */
-   public function enableModule($moduleKey) {
-      return $this->setEnabledState($moduleKey, 'enable');
+   public function enableModule($moduleKey, array $context = []) {
+      return $this->setEnabledState((string) $moduleKey, 'enable', $context);
    }
 
    /**
     * Desativa um módulo
     *
     * @param string $moduleKey Chave do módulo
+    * @param array<string, mixed> $context Contexto extra do log da ação (ex.: ['channel' => 'api'])
     * @return array ['success' => bool, 'message' => string]
     */
-   public function disableModule($moduleKey) {
-      return $this->setEnabledState($moduleKey, 'disable');
+   public function disableModule($moduleKey, array $context = []) {
+      return $this->setEnabledState((string) $moduleKey, 'disable', $context);
+   }
+
+   /**
+    * O ambiente pode ATIVAR este módulo pela licença? FREE sempre; pago pela mesma conferência local do clique
+    * de Ativar (prova assinada guardada, sem consultar a rede). Usado pela API de módulos da base.
+    */
+   public function isLicensedToEnable(string $moduleKey): bool {
+      return $this->getBillingTier($moduleKey) === 'FREE' || $this->hasLicenseForModule($moduleKey);
    }
 
    /**
@@ -830,17 +840,23 @@ class PluginNextoolModuleManager {
     *
     * @param string $moduleKey Chave do módulo
     * @param 'enable'|'disable' $action
+    * @param array<string, mixed> $context contexto extra do log; 'channel' vira sufixo da origem
     * @return array ['success' => bool, 'message' => string]
     */
-   private function setEnabledState(string $moduleKey, string $action): array {
+   private function setEnabledState(string $moduleKey, string $action, array $context = []): array {
       global $DB;
 
       $enabled = $action === 'enable';
       $module = $this->getModuleOrRediscover($moduleKey);
-      $baseContext = [
-         'origin'            => $enabled ? 'module_enable' : 'module_disable',
+      // O log de módulo não tem coluna de canal: quem chama por outro canal (ex.: 'api') fica na origem
+      // (module_enable_api), para o histórico separar a tela da API.
+      $channel = isset($context['channel']) && preg_match('/^[a-z]{2,16}$/', (string) $context['channel']) === 1
+         ? '_' . $context['channel'] : '';
+      unset($context['channel']);
+      $baseContext = array_merge($context, [
+         'origin'            => ($enabled ? 'module_enable' : 'module_disable') . $channel,
          'requested_modules' => [$moduleKey],
-      ];
+      ]);
 
       if (!$module) {
          return $this->buildModuleActionResult($moduleKey, $action, false,

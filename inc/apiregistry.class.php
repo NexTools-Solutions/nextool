@@ -108,6 +108,15 @@ final class PluginNextoolApiRegistry {
       if ($hasMetrics && class_exists('PluginNextoolApiMetricController')) {
          self::$baseControllers['PluginNextoolApiMetricController'] = true;
       }
+      // Módulos pela API (/Nextool/nextool/Module): consultar, ativar e desativar. Sempre que há API v2.
+      if (class_exists('PluginNextoolApiModuleController')) {
+         self::$baseControllers['PluginNextoolApiModuleController'] = true;
+      }
+      // Catálogo das rotas (/Nextool/Contract): das rotas de módulo e das da base acima.
+      if ((self::$owners !== [] || isset(self::$baseControllers['PluginNextoolApiModuleController']))
+         && class_exists('PluginNextoolApiContractController')) {
+         self::$baseControllers['PluginNextoolApiContractController'] = true;
+      }
       return array_merge(array_keys(self::$owners), array_keys(self::$baseControllers));
    }
 
