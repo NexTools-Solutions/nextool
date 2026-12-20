@@ -22,7 +22,7 @@ declare(strict_types=1);
  * o "tempo para atender" do modelo). No GLPI 11 e 12 os prazos só ficam se a sessão tem
  * o direito "Atribuir" de SLM (SLM::RIGHT_ASSIGN); sem ele o core os apaga do input.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 if (!defined('GLPI_ROOT')) {

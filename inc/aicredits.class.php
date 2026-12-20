@@ -13,7 +13,7 @@
  * em cada chamada gerenciada (`rememberBalance()`), para a tela não mostrar um saldo velho depois de usar.
  *
  * @since pós-6.49.0 (a versão sai no /release)
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

@@ -7,7 +7,7 @@
  * (front/module_assets.php?module=...): este arquivo real é o que ele aceita. A URL fica fixa
  * (só o ?v= da versão do plugin), então o asset é servido sem cache longo (marca abaixo).
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

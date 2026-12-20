@@ -20,7 +20,7 @@
  *   E_FEATURE_NOT_PRICED a função não tem metodologia de cobrança configurada na NexTool.
  *
  * @since pós-6.49.0 (a versão sai no /release)
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

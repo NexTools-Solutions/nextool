@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  * Desenho: /data/relatorios/download-ads-2026-10-12/desenho.md (repo infra).
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

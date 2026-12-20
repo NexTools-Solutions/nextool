@@ -13,7 +13,7 @@ declare(strict_types=1);
  * lançar versão. Sem pop-up e sem coleta nova de dados: só links que o usuário escolhe abrir (site no idioma do
  * usuário, com UTM; WhatsApp comercial com mensagem pronta).
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

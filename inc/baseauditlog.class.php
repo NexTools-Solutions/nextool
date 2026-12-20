@@ -17,7 +17,7 @@ declare(strict_types=1);
  * As subclasses continuam responsáveis por declarar `getTable()` e
  * implementar seu próprio `log()` (cada trilha tem colunas distintas).
  * -------------------------------------------------------------------------
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @copyright 2025 Richard Loureiro
  * @license   GPLv3+ https://www.gnu.org/licenses/gpl-3.0.html
  * @link      https://linkedin.com/in/richard-ti

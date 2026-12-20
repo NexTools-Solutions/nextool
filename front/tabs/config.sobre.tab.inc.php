@@ -15,7 +15,7 @@ declare(strict_types=1);
  * $nextool_standalone_output_tab, $canViewAdminTabs, $firstTabKey,
  * $accountLinked, $nextool_hero_standalone, $catalogMeta.
  * -------------------------------------------------------------------------
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

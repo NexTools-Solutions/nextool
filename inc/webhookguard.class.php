@@ -20,7 +20,7 @@
  *   PluginNextoolModuleManager::statelessModuleGate('meumodulo');                            // 200 + exit se desligado
  *
  * @since 6.15.0
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 if (!defined('GLPI_ROOT')) {

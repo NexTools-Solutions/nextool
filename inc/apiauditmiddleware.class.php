@@ -7,7 +7,7 @@
  * módulo o RESULTADO (status HTTP + motivo posto pelo controller, ex.: `exception`). As recusas
  * do portão já foram registradas por ele e não passam por aqui.
  * -------------------------------------------------------------------------
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @copyright 2025 Richard Loureiro
  * @license   GPLv3+ https://www.gnu.org/licenses/gpl-3.0.html
  * @link      https://linkedin.com/in/richard-ti

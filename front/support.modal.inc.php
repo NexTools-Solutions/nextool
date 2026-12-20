@@ -18,7 +18,7 @@ declare(strict_types=1);
  * módulo já escolhido (window.nextoolSupportOpen). Com um módulo em "Sobre o quê?", o relatório leva o
  * diagnóstico dele.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

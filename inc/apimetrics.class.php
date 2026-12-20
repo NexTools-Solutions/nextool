@@ -33,7 +33,7 @@
  * Duração sempre em SEGUNDOS (quem formata é o consumidor). Sem dependência da API v2: funciona no
  * GLPI 10 (o MyDashboards/NexChat chamam em processo).
  * -------------------------------------------------------------------------
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @copyright 2025 Richard Loureiro
  * @license   GPLv3+ https://www.gnu.org/licenses/gpl-3.0.html
  * @link      https://linkedin.com/in/richard-ti

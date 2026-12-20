@@ -27,7 +27,7 @@ declare(strict_types=1);
  * existente, NUNCA mexe em tabela que nao seja do proprio modulo. Diferenca de TIPO entre
  * declarado e real e apenas REPORTADA -- alterar tipo pode truncar dado do cliente.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 if (!defined('GLPI_ROOT')) {

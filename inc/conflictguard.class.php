@@ -27,7 +27,7 @@ declare(strict_types=1);
  * (CategoryParamsApplier). Os modulos migram quando forem tocados, com fallback para a copia
  * local enquanto a base minima exigida por eles nao tiver esta classe.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

@@ -12,7 +12,7 @@
  * serviço que o MyDashboards e o assistente de IA chamam em processo. Pela API o filtro `tickets`
  * (critério SQL) não é aceito.
  * -------------------------------------------------------------------------
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @copyright 2025 Richard Loureiro
  * @license   GPLv3+ https://www.gnu.org/licenses/gpl-3.0.html
  * @link      https://linkedin.com/in/richard-ti

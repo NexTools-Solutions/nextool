@@ -2,7 +2,7 @@
 /**
  * Conector Google Gemini (generateContent). Porte do PluginNextoolAiassistGeminiProvider (nextool-mod-aiassist#73).
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

@@ -29,7 +29,7 @@ declare(strict_types=1);
  *    via $file['name']);
  *  - SVG fora do perfil default (ver PROFILE_IMAGE).
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license   GPLv3+ https://www.gnu.org/licenses/gpl-3.0.html
  * -------------------------------------------------------------------------
  */

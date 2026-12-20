@@ -19,7 +19,7 @@ declare(strict_types=1);
  * cadastrado mesmo assim (decisão do owner, 2026-10-29) e a tela avisa; quando a
  * rede for liberada ele passa a funcionar sozinho.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  * -------------------------------------------------------------------------
  */

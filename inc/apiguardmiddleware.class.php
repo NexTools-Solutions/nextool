@@ -19,7 +19,7 @@
  * process() é void: a recusa vai em $input->response. O resultado da operação NÃO é conhecido
  * aqui (o controller roda depois): quem o registra é o PluginNextoolApiAuditMiddleware.
  * -------------------------------------------------------------------------
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @copyright 2025 Richard Loureiro
  * @license   GPLv3+ https://www.gnu.org/licenses/gpl-3.0.html
  * @link      https://linkedin.com/in/richard-ti

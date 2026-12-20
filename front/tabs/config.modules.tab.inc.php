@@ -6,7 +6,7 @@ declare(strict_types=1);
  * $canViewAnyModule, $firstTabKey, $nextool_hero_standalone, $stats, $canManageModules,
  * $requiresPolicyAcceptance, $canManageAdminTabs, $modulesState, $modulesUnlocked.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 ?>

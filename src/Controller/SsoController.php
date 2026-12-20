@@ -23,7 +23,7 @@ declare(strict_types=1);
  * como serviço): erro de compilação aqui derruba o GLPI inteiro. php -l antes de gravar.
  * Só funções que existem nos três majors (guard de publish do artefato único): escape por htmlspecialchars.
  * -------------------------------------------------------------------------
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @copyright 2025 Richard Loureiro
  * @license   GPLv3+ https://www.gnu.org/licenses/gpl-3.0.html
  * @link      https://linkedin.com/in/richard-ti

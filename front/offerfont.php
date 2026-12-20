@@ -8,7 +8,7 @@
  * IP de cada usuário). Só os dois arquivos da lista; nada de sessão nem banco; cache de 1 ano no navegador
  * (o nome do arquivo muda se a fonte mudar).
  * -------------------------------------------------------------------------
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license   GPLv3+ https://www.gnu.org/licenses/gpl-3.0.html
  * -------------------------------------------------------------------------
  */

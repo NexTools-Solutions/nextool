@@ -15,7 +15,7 @@
  * pode ter sido movido para GLPI_UPLOAD_DIR -- o helper limpa o que criou.
  *
  * @since 6.15.0
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 if (!defined('GLPI_ROOT')) {

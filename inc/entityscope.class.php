@@ -18,7 +18,7 @@ declare(strict_types=1);
  * validação de modelo avisa noutro ponto) e o ticketflow como não visível (não herda o
  * que não existe). Por isso isRecordVisible() recebe a política de quem chama.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 if (!defined('GLPI_ROOT')) {

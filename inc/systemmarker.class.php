@@ -21,7 +21,7 @@ declare(strict_types=1);
  * Lógica promovida do módulo `ticketrules` (issue #11 de lá), que já recusava a
  * marca forjada só para as próprias travas.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

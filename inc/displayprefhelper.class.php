@@ -17,7 +17,7 @@ declare(strict_types=1);
  * a ordem de risco. Assim cada classe delega em 3 linhas e mantém seu pai, e os
  * ~99 call sites (`Classe::ensureDisplayPreferences()`) não mudam.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license   GPLv3+ https://www.gnu.org/licenses/gpl-3.0.html
  * -------------------------------------------------------------------------
  */

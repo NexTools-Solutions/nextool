@@ -10,7 +10,7 @@ declare(strict_types=1);
  * mt-3: a linha separadora precisa de distância do que vem antes. Nas abas da base o conteúdo já termina com
  * margem (colapsa, nada muda); nas abas de módulo ele termina no card, e sem isso a linha some colada nele.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

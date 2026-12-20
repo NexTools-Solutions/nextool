@@ -22,7 +22,7 @@ declare(strict_types=1);
  *   entre os requerentes; senão, o único requerente. Com vários, nenhum é escolhido em
  *   silêncio (as listas `requester.ids` e `requester.group_ids` continuam).
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 if (!defined('GLPI_ROOT')) {

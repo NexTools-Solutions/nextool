@@ -28,7 +28,7 @@ declare(strict_types=1);
  * `raiseLocal` é no-op para chave já existente (mesmo expirada): a data no
  * sufixo permite re-emitir num dia seguinte quando a condição volta.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  * -------------------------------------------------------------------------
  */

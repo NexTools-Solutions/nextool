@@ -7,7 +7,7 @@
  * chave, texto de ajuda, preferência de modelo); rótulo, endereço, versão da API, autenticação e detecção de família
  * de modelo moram aqui.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

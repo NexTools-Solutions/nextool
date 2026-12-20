@@ -8,7 +8,7 @@ declare(strict_types=1);
  * BaseModule (classe base), módulos em modules/[nome]/[nome].class.php.
  * Documentação completa em: docs/
  * -------------------------------------------------------------------------
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @copyright 2025 Richard Loureiro
  * @license   GPLv3+ https://www.gnu.org/licenses/gpl-3.0.html
  * @link      https://linkedin.com/in/richard-ti
@@ -40,7 +40,7 @@ if (is_file(__DIR__ . '/inc/compat.class.php')) {
 }
 
 /** Versão do plugin (usada em plugin_version_nextool e migrations) */
-define('PLUGIN_NEXTOOL_VERSION', '6.74.0');
+define('PLUGIN_NEXTOOL_VERSION', '6.74.1');
 
 /** GLPI mínimo e máximo suportados (requisitos oficiais Teclib/marketplace) */
 define('PLUGIN_NEXTOOL_MIN_GLPI_VERSION', '10.0.0');
@@ -57,7 +57,7 @@ define('NEXTOOL_WHATSAPP_URL', 'https://api.whatsapp.com/send?phone=' . NEXTOOL_
 define('NEXTOOL_BOOKING_URL', 'https://nextoolsolutions.com/agenda');
 // Solicitações do cliente no portal: o atendimento é aberto pelo popup Suporte e acompanhado aqui.
 define('NEXTOOL_PORTAL_SUPPORT_URL', 'https://app.nextoolsolutions.com/painel/solicitacoes');
-define('NEXTOOL_RELEASES_URL', 'https://github.com/RPGMais/nextool/releases');
+define('NEXTOOL_RELEASES_URL', 'https://github.com/NexTools-Solutions/nextool/releases');
 define('NEXTOOL_TERMS_URL', 'https://nextoolsolutions.com/termos-de-uso');
 
 /**

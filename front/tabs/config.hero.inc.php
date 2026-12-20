@@ -19,7 +19,7 @@ declare(strict_types=1);
  * - $nextoolCommLineText/Icon/Class (string) linha de estado de comunicação (#244,
  *   calculada em PluginNextoolConfigViewState::fromLicenseConfig)
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

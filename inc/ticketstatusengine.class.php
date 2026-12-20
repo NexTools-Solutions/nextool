@@ -36,7 +36,7 @@ declare(strict_types=1);
  * `approvalflow` passou a precisar da mesma mecânica -- fonte única, em vez de duas
  * cópias divergindo. O comportamento é o do workflow, preservado.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

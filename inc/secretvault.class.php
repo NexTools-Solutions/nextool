@@ -13,7 +13,7 @@
  *   $armazenar = PluginNextoolSecretVault::encrypt($tokenEmClaro);  // grava isto
  *   $usar      = PluginNextoolSecretVault::decrypt($valorDoBanco);  // usa isto
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 if (!defined('GLPI_ROOT')) {

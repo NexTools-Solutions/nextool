@@ -3,7 +3,7 @@
  * Conector OpenAI (Chat Completions), também usado pelo provedor compatível com OpenAI (Ollama, vLLM, LiteLLM,
  * OpenRouter) e pelo Azure OpenAI. Porte do PluginNextoolAiassistOpenAiProvider (nextool-mod-aiassist#73).
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

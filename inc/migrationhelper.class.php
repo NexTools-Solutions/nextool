@@ -20,7 +20,7 @@ declare(strict_types=1);
  * cliente ANTES do ob_end_clean(). As queries de schema rodam normalmente; só o
  * eco visual é descartado.
  * -------------------------------------------------------------------------
- * @author Richard Loureiro - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  * -------------------------------------------------------------------------
  */

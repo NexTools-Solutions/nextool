@@ -15,7 +15,7 @@
  * tokens_reasoning, finish_reason (MAX_TOKENS normalizado), format_fallback (json_object|prompt|null), status (HTTP; 0 =
  * sem resposta), raw, error.
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

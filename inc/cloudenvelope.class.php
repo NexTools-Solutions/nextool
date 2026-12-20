@@ -18,7 +18,7 @@
  *   no_link    a base não enviou nada (sem vínculo ou vínculo inativo).
  *
  * @since pós-6.68.0 (a versão sai no /release)
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

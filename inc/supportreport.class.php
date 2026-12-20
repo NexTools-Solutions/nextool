@@ -17,7 +17,7 @@ declare(strict_types=1);
  *
  * Desenho: /data/relatorios/suporte-no-plugin-2026-10-09/desenho.md
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 

@@ -8,7 +8,7 @@ declare(strict_types=1);
  * remota de módulos (manifestos, download de pacotes, bootstrap de
  * segredo HMAC, etc.).
  * -------------------------------------------------------------------------
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @copyright 2025 Richard Loureiro
  * @license   GPLv3+ https://www.gnu.org/licenses/gpl-3.0.html
  * @link      https://linkedin.com/in/richard-ti
@@ -523,18 +523,22 @@ class PluginNextoolDistributionClient {
          }
 
          $hadPrevious = is_dir($destination);
-         if ($hadPrevious && !@rename($destination, $previous)) {
+         if ($hadPrevious && !$this->renameWithRetry($destination, $previous, $moduleKey)) {
             throw new RuntimeException(sprintf(
-               __('Não foi possível substituir os arquivos do módulo %s. Verifique as permissões da pasta de módulos.', 'nextool'),
+               __('Não foi possível substituir os arquivos do módulo %s. Algum arquivo da pasta de módulos pode estar em uso (antivírus, indexador): tente de novo e, se persistir, verifique as permissões e as exceções do antivírus.', 'nextool'),
                $moduleKey
             ));
          }
-         if (!@rename($staging, $destination)) {
+         if (!$this->renameWithRetry($staging, $destination, $moduleKey)) {
             if ($hadPrevious) {
                @rename($previous, $destination);
+            } elseif ($this->copyIntoFreshDestination($staging, $destination, $moduleKey)) {
+               // Instalação nova: sem módulo anterior não há o que quebrar, a cópia direta resolve.
+               $this->deleteStagingQuietly($staging);
+               return;
             }
             throw new RuntimeException(sprintf(
-               __('Não foi possível substituir os arquivos do módulo %s. Verifique as permissões da pasta de módulos.', 'nextool'),
+               __('Não foi possível substituir os arquivos do módulo %s. Algum arquivo da pasta de módulos pode estar em uso (antivírus, indexador): tente de novo e, se persistir, verifique as permissões e as exceções do antivírus.', 'nextool'),
                $moduleKey
             ));
          }
@@ -558,6 +562,61 @@ class PluginNextoolDistributionClient {
          Toolbox::logInFile('plugin_nextool', sprintf(
             "Arquivos antigos do módulo %s não puderam ser removidos (%s): %s\n", $moduleKey, $previous, $e->getMessage()
          ));
+      }
+   }
+
+   /**
+    * `rename()` com novas tentativas. No Windows, renomear uma pasta recém-gravada falha por alguns
+    * instantes enquanto o antivírus ou o indexador ainda seguram os arquivos (chamado 6858, barcode).
+    * O motivo real vai para o log: o `@` sozinho escondia a causa.
+    */
+   private function renameWithRetry(string $from, string $to, string $moduleKey): bool {
+      $waitsMs = [0, 100, 250, 500, 1000];
+      $lastError = '';
+      foreach ($waitsMs as $waitMs) {
+         if ($waitMs > 0) {
+            usleep($waitMs * 1000);
+            clearstatcache();
+         }
+         if (@rename($from, $to)) {
+            return true;
+         }
+         $lastError = (string) (error_get_last()['message'] ?? '');
+      }
+      Toolbox::logInFile('plugin_nextool', sprintf(
+         "Troca de diretório do módulo %s falhou após %d tentativas (%s -> %s): %s\n",
+         $moduleKey, count($waitsMs), $from, $to, $lastError
+      ));
+      return false;
+   }
+
+   /** Instalação nova sem `rename` possível: copia o conteúdo para o destino (ainda inexistente). */
+   private function copyIntoFreshDestination(string $staging, string $destination, string $moduleKey): bool {
+      try {
+         $this->recursiveCopy($staging, $destination);
+         return true;
+      } catch (Throwable $e) {
+         Toolbox::logInFile('plugin_nextool', sprintf(
+            "Cópia direta do módulo %s falhou: %s\n", $moduleKey, $e->getMessage()
+         ));
+         try {
+            if (is_dir($destination)) {
+               $this->deleteDir($destination);
+            }
+         } catch (Throwable $cleanupError) {
+            // destino parcial de módulo que nunca existiu: a próxima instalação sobrescreve
+         }
+         return false;
+      }
+   }
+
+   private function deleteStagingQuietly(string $staging): void {
+      try {
+         if (is_dir($staging)) {
+            $this->deleteDir($staging);
+         }
+      } catch (Throwable $e) {
+         // sobra é recolhida na próxima troca (cleanupReplaceLeftovers)
       }
    }
 

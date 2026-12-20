@@ -5,7 +5,7 @@ declare(strict_types=1);
  *
  * Scripts compartilhados do formulário de configuração (contato, abas, validação).
  *
- * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/RPGMais/nextool
+ * @author Richard Loureiro - https://linkedin.com/in/richard-ti/ - https://github.com/NexTools-Solutions/nextool
  * @license GPLv3+
  */
 ?>
