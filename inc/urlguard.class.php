@@ -61,6 +61,44 @@ class PluginNextoolUrlGuard {
       return self::evaluate($url, $policy, false);
    }
 
+   /**
+    * Os dois endereços são da mesma ORIGEM (esquema, host e porta)? É a pergunta que decide se um segredo
+    * guardado pode ser reaproveitado quando o formulário manda o endereço novo com o campo do segredo em
+    * branco ("manter o atual"): fora da origem com que foi salvo, quem configura o módulo sem conhecer o
+    * segredo o receberia no servidor dele (nextool-dev#331).
+    *
+    * Endereço igual ao salvo é sempre a mesma origem, mesmo num formato antigo que hoje não passaria. Fora
+    * isso, qualquer dúvida (vazio, sem esquema, usuário na URL, host com caractere estranho) é "não": o
+    * analisador do PHP e o cURL podem discordar sobre o host de uma URL malformada.
+    */
+   public static function sameOrigin(string $a, string $b): bool {
+      $a = rtrim(trim($a), '/');
+      $b = rtrim(trim($b), '/');
+      if ($a === '' || $b === '') {
+         return false;
+      }
+      if ($a === $b) {
+         return true;
+      }
+      $oa = self::origin($a);
+      return $oa !== null && $oa === self::origin($b);
+   }
+
+   /** `esquema://host:porta` normalizado (minúsculas, porta padrão explícita, sem ponto final), ou null se duvidoso. */
+   private static function origin(string $url): ?string {
+      $p = parse_url($url);
+      if (!is_array($p) || empty($p['host']) || empty($p['scheme']) || isset($p['user']) || isset($p['pass'])) {
+         return null;
+      }
+      $scheme = strtolower((string) $p['scheme']);
+      $host = rtrim(strtolower((string) $p['host']), '.');
+      if (!in_array($scheme, ['http', 'https'], true)
+            || preg_match('/^(?:[a-z0-9._-]+|\[[0-9a-f:.]+\])$/', $host) !== 1) {
+         return null;
+      }
+      return $scheme . '://' . $host . ':' . (int) ($p['port'] ?? ($scheme === 'https' ? 443 : 80));
+   }
+
    private static function evaluate(string $url, array $policy, bool $useDns): array {
       $policy += self::DEFAULT_POLICY;
       $url = trim($url);
