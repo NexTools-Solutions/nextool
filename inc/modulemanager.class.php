@@ -192,9 +192,16 @@ class PluginNextoolModuleManager {
     * Teto de reconciliações de schema do CAMINHO A (versão do banco == disco, marker ausente)
     * por requisição (#328). Cada uma roda o upgrade() idempotente do módulo; sem o teto, a
     * primeira carga depois de um purge de cache ou de uma base nova rodaria o upgrade() de
-    * todos os módulos instalados num request só. O resto converge nos próximos requests.
+    * todos os módulos instalados num request só. O resto converge nas próximas passagens pelo
+    * caminho frio, que $schemaRetryAt antecipa.
     */
    private const SCHEMA_RECONCILE_PER_REQUEST = 3;
+
+   /** Espera (s) até a próxima passagem quando a reconciliação de schema ficou pela metade. */
+   private const SCHEMA_RETRY_SECONDS = 60;
+
+   /** Epoch em que o manifesto deixa de valer por haver schema pendente (0 = nada pendente). */
+   private int $schemaRetryAt = 0;
 
    /** @var array<string, string> impressão digital dos arquivos de migração, por módulo (cache da requisição) */
    private array $schemaFingerprints = [];
@@ -790,6 +797,9 @@ class PluginNextoolModuleManager {
       );
 
       if ($result) {
+         require_once NEXTOOL_PHP_DIR . '/inc/jobdispatcher.class.php';
+         PluginNextoolJobDispatcher::forgetModule($moduleKey, true);
+
          // Limpa cache para refletir mudanças
          $this->clearCache();
          $this->refreshModules();
@@ -965,6 +975,8 @@ class PluginNextoolModuleManager {
          $this->clearCronStates($moduleKey);
       } else {
          $this->writeCronStates($moduleKey, $cronSnapshot);
+         require_once NEXTOOL_PHP_DIR . '/inc/jobdispatcher.class.php';
+         PluginNextoolJobDispatcher::forgetModule($moduleKey);
       }
 
       // Hook do módulo
@@ -2596,6 +2608,8 @@ class PluginNextoolModuleManager {
    private function syncInstalledVersionsFromDisk(): void {
       global $DB;
 
+      $this->schemaRetryAt = 0;
+
       if (!$DB->tableExists('glpi_plugin_nextool_main_modules')) {
          return;
       }
@@ -2650,10 +2664,12 @@ class PluginNextoolModuleManager {
             // e o resto nunca era reconciliado (servicecatalog, geolocation e subtaskflow
             // no GLPI 12 de teste, 14/12/2026).
             if ($this->isUpgradeBackoffActive($moduleKey)) {
+               $this->scheduleSchemaRetry($moduleKey);
                continue; // falha recente: espera a janela, sem marker
             }
             if ($reconciledThisRequest >= self::SCHEMA_RECONCILE_PER_REQUEST) {
-               continue; // teto da requisição: o próximo request continua
+               $this->scheduleSchemaRetry($moduleKey);
+               continue; // teto da requisição: a próxima passagem (SCHEMA_RETRY_SECONDS) continua
             }
             $reconciledThisRequest++;
             if ($this->runModuleUpgradeSafely($module, $dbVersion, $diskVersion, $moduleKey)) {
@@ -2664,6 +2680,7 @@ class PluginNextoolModuleManager {
                   $moduleKey, $diskVersion
                ));
             } else {
+               $this->scheduleSchemaRetry($moduleKey);
                Toolbox::logInFile('plugin_nextool', sprintf(
                   "[ModuleManager] schema-drift guard: %s v%s NÃO reconciliado (upgrade falhou; nova tentativa após o backoff) -- schema pode estar ATRÁS da versão registrada\n",
                   $moduleKey, $diskVersion
@@ -2687,6 +2704,7 @@ class PluginNextoolModuleManager {
          // repetir a mesma tentativa (e o mesmo log) a cada request. A divergência fica
          // de pé; a UI (Atualizar/finalizar) não passa por aqui e fura a janela.
          if ($isUpgrade && $this->isUpgradeBackoffActive($moduleKey)) {
+            $this->scheduleSchemaRetry($moduleKey);
             continue;
          }
          if ($isUpgrade && !$this->runModuleUpgradeSafely($module, $dbVersion, $diskVersion, $moduleKey)) {
@@ -2694,7 +2712,8 @@ class PluginNextoolModuleManager {
                "[ModuleManager] syncInstalledVersionsFromDisk: upgrade(%s: %s -> %s) FALHOU, versão NÃO sincronizada\n",
                $moduleKey, $dbVersion ?? 'null', $diskVersion
             ));
-            continue; // mantém divergente para nova tentativa no próximo request
+            $this->scheduleSchemaRetry($moduleKey);
+            continue; // mantém divergente para nova tentativa na próxima passagem
          }
 
          // Guard de drift (#159): mesmo racional do finalizeModuleUpgrade() -- a
@@ -2728,6 +2747,13 @@ class PluginNextoolModuleManager {
             $isUpgrade ? ' (migração aplicada)' : ''
          ));
       }
+   }
+
+   /** Schema pendente: o manifesto vale só até a próxima tentativa (fim do backoff, se houver). */
+   private function scheduleSchemaRetry(string $moduleKey): void {
+      $next = (int) ($this->readUpgradeState($moduleKey)['next'] ?? 0);
+      $at   = max(time() + self::SCHEMA_RETRY_SECONDS, $next);
+      $this->schemaRetryAt = $this->schemaRetryAt === 0 ? $at : min($this->schemaRetryAt, $at);
    }
 
    public function moduleHasData(string $moduleKey): bool {
@@ -3258,6 +3284,10 @@ class PluginNextoolModuleManager {
       if ((time() - (int) ($data['time'] ?? 0)) > $this->cacheExpiration) {
          return false;
       }
+      $retryAt = (int) ($data['schema_retry_at'] ?? 0);
+      if ($retryAt > 0 && time() >= $retryAt) {
+         return false; // reconciliação de schema pendente: volta ao caminho frio antes de 1 h
+      }
       $ttl   = defined('NEXTOOL_BOOT_MANIFEST_TTL') ? (int) NEXTOOL_BOOT_MANIFEST_TTL : self::MANIFEST_TRUST_TTL;
       $mtime = (int) @filemtime($path);
       if ($ttl > 0 && $mtime > 0 && (time() - $mtime) <= $ttl) {
@@ -3344,6 +3374,7 @@ class PluginNextoolModuleManager {
          'format'       => self::MANIFEST_FORMAT,
          'key'          => $this->getCacheKey(),
          'time'         => time(),
+         'schema_retry_at' => $this->schemaRetryAt,
          'base_version' => defined('PLUGIN_NEXTOOL_VERSION') ? PLUGIN_NEXTOOL_VERSION : '',
          'glpi_major'   => defined('GLPI_VERSION') ? (int) explode('.', GLPI_VERSION)[0] : 0,
          'php_version'  => PHP_VERSION,

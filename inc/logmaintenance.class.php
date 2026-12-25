@@ -55,6 +55,8 @@ class PluginNextoolLogMaintenance {
       $threshold = date('Y-m-d H:i:s', time() - ($retentionDays * 86400));
       $tables = [
          ['table' => 'glpi_plugin_nextool_main_logs', 'column' => 'date'],
+         // Uma linha por verificação de versão (de hora em hora pelo cron).
+         ['table' => 'glpi_plugin_nextool_core_updates', 'column' => 'date_creation'],
       ];
 
       $affected = 0;

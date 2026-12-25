@@ -758,15 +758,8 @@ class PluginNextoolLicenseValidator {
       // Monta payload para API
       // O domain sai do url_base do GLPI, não do $_SERVER: em contexto CLI (cron, console)
       // não existe HTTP_HOST e a telemetria ia sem domínio -- e é justamente o cron que
-      // faz a maior parte das validações. Mesmo critério do distributionclient. Cai para
-      // o $_SERVER só se o url_base não estiver configurado.
-      $domain = '';
-      if (!empty($GLOBALS['CFG_GLPI']['url_base'])) {
-         $domain = (string) (parse_url((string) $GLOBALS['CFG_GLPI']['url_base'], PHP_URL_HOST) ?: '');
-      }
-      if ($domain === '') {
-         $domain = (string) ($_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''));
-      }
+      // faz a maior parte das validações. Mesmo critério do distributionclient.
+      $domain = PluginNextoolConfig::serverDomain();
 
       $clientInfo = [
          'plugin_version' => PluginNextoolConfig::getPluginVersion(),
@@ -941,11 +934,18 @@ class PluginNextoolLicenseValidator {
          $responseData = self::callValidationAPI($apiEndpoint, $apiSecret, $payload, $httpCode, $responseTimeMs);
       }
 
+      // Resposta sem veredito (rede, 5xx, 429, 2xx que não é do /validate) segue o caminho da falha de
+      // comunicação mesmo quando traz corpo JSON (nextool-dev#333). Só vale no ContainerAPI: o endpoint
+      // legado já devolve null fora do 2xx.
+      $commFailure = $responseData === null
+         || ($useDistributionValidation && self::isCommFailure($httpCode, $responseData));
+
       // Classifica o resultado FINAL da comunicação (depois da auto-cura) para o
       // backoff (#243) e a linha de estado do hero (#244). Rede/5xx não sobe escada.
+      // O 429 fica fora da escada de rede: o servidor respondeu, só limitou a frequência.
       if ($useDistributionValidation) {
          $respArr = is_array($responseData) ? $responseData : null;
-         if ($respArr === null || $httpCode === null || $httpCode >= 500) {
+         if ($respArr === null || $httpCode === null || $httpCode >= 500 || ($commFailure && $httpCode !== 429)) {
             PluginNextoolCommBackoff::registerNetworkFailure($httpCode);
          } elseif (PluginNextoolCommBackoff::isAuthFailure($httpCode, $respArr)) {
             PluginNextoolCommBackoff::registerAuthFailure(
@@ -959,7 +959,7 @@ class PluginNextoolLicenseValidator {
 
       // O ContainerAPI recebeu o resumo de saúde do cloud link: as recusas enviadas saem da contagem, e
       // o próximo resumo traz só as novas. Sem resposta 2xx, nada muda e elas vão no próximo.
-      if ($saudeCloud !== null && $useDistributionValidation && is_array($responseData)
+      if ($saudeCloud !== null && $useDistributionValidation && !$commFailure
           && $httpCode !== null && $httpCode >= 200 && $httpCode < 300) {
          try {
             PluginNextoolCloudRequestGuard::healthReported($saudeCloud['recusas']);
@@ -976,8 +976,11 @@ class PluginNextoolLicenseValidator {
       $warnings        = [];
       $licensesSnapshot = [];
 
-      if ($responseData === null) {
-         if ($httpCode === 404) {
+      if ($commFailure) {
+         $serverText = is_array($responseData) ? PluginNextoolConfig::plainServerText($responseData['message'] ?? '') : '';
+         if ($serverText !== '') {
+            $message = $serverText; // ex.: o 429 explica quando tentar de novo
+         } elseif ($httpCode === 404) {
             $message = __('Serviço de licença legado não encontrado (HTTP 404). Ambiente permanece em modo FREE.', 'nextool');
          } elseif ($httpCode !== null) {
             $message = sprintf(
@@ -988,15 +991,17 @@ class PluginNextoolLicenseValidator {
             $message = __('Falha ao comunicar com o servidor de licenças.', 'nextool');
          }
 
-         $recordAttempt([
-            'result'           => false,
-            'message'          => $message,
-            'http_code'        => $httpCode,
-            'response_time_ms' => $responseTimeMs,
-            'license_status'   => null,
-            'allowed_modules'  => json_encode([]),
-         ]);
-         $plan = 'FREE';
+         if ($responseData === null) {
+            $recordAttempt([
+               'result'           => false,
+               'message'          => $message,
+               'http_code'        => $httpCode,
+               'response_time_ms' => $responseTimeMs,
+               'license_status'   => null,
+               'allowed_modules'  => json_encode([]),
+            ]);
+            $plan = 'FREE'; // com corpo (5xx, 429) fica o plano gravado, como antes
+         }
          $licenseStatus = null;
 
          if ($useDistributionValidation && $httpCode === 401) {
@@ -1013,8 +1018,11 @@ class PluginNextoolLicenseValidator {
          // só preserva o direito já provado, sem aplicar alterações destrutivas offline.
          if (!self::applyOfflineEntitlement($clientId, $valid, $plan, $allowedModules, $licenseStatus, $warnings, $message)) {
             self::enforceFreeModeFallback('Falha ao comunicar com o ContainerAPI');
-            // Sem a graça offline a licença caiu, e o direito às funções de nuvem cai junto (ME-11).
-            self::invalidateModulesEntitlementRight('sem comunicacao e sem graca offline');
+            // Sem a graça offline a licença caiu, e o direito às funções de nuvem cai junto (ME-11). Erro
+            // do servidor com corpo (5xx, 429) não derruba esse direito: ele vence sozinho pela validade.
+            if ($responseData === null) {
+               self::invalidateModulesEntitlementRight('sem comunicacao e sem graca offline');
+            }
          }
       } else if (!empty($responseData['re_enroll_required'])) {
          // F3-B -- fork manual: descarta a identidade local e re-enrolla; encerra esta rodada em FREE
@@ -1072,6 +1080,7 @@ class PluginNextoolLicenseValidator {
             }
             // F2 -- verifica (anti-tamper) e persiste o token de entitlement assinado p/ uso offline.
             self::persistVerifiedEntitlement($clientId, $responseData);
+            self::setOfflineGraceDenied(false);
          } else {
             $valid = false;
             // Veredito do servidor sobre a licença (`valid` presente e falso: sem licença, vencida,
@@ -1081,6 +1090,8 @@ class PluginNextoolLicenseValidator {
             // não é veredito: o direito fica como estava e vence pela validade, se durar.
             if (array_key_exists('valid', $responseData)) {
                self::invalidateModulesEntitlementRight('valid=false');
+               // O servidor negou: o token guardado de antes não pode devolver a licença na próxima falha.
+               self::setOfflineGraceDenied(true);
             }
             // Pode vir "error" + "message" ou apenas "message"
             if (!empty($responseData['message']) && PluginNextoolConfig::plainServerText($responseData['message']) !== '') {
@@ -1150,11 +1161,14 @@ class PluginNextoolLicenseValidator {
 
          // Estado do vínculo de conta (server-driven): persiste p/ a UI (hero, modal, aba licença).
          // link_required: download FREE exige vínculo; linked/email: conta vinculada e qual.
-         self::persistConfig('plugin:nextool_account_link', [
-            'link_required' => !empty($responseData['account_link_required']) ? '1' : '0',
-            'linked'        => !empty($responseData['account_linked']) ? '1' : '0',
-            'email'         => isset($responseData['account_email']) ? (string) $responseData['account_email'] : '',
-         ], 'account_link state');
+         // Resposta sem `account_linked` (401 de assinatura, por exemplo) não falou do vínculo: fica o gravado.
+         if (array_key_exists('account_linked', $responseData)) {
+            self::persistConfig('plugin:nextool_account_link', [
+               'link_required' => !empty($responseData['account_link_required']) ? '1' : '0',
+               'linked'        => !empty($responseData['account_linked']) ? '1' : '0',
+               'email'         => isset($responseData['account_email']) ? (string) $responseData['account_email'] : '',
+            ], 'account_link state');
+         }
 
          // Item 6: a URL da plataforma é controlada pelo servidor (campo read-only no plugin).
          if (!empty($responseData['platform_url'])) {
@@ -1317,7 +1331,25 @@ class PluginNextoolLicenseValidator {
          'error_code'          => (is_array($responseData) && !empty($responseData['code']))
             ? (string) $responseData['code']
             : null,
+         // A resposta não trouxe veredito sobre a licença (rede, 5xx, 429...).
+         'comm_failure'        => $commFailure,
       ];
+   }
+
+   /**
+    * A resposta do /api/licensing/validate é falha de comunicação, e não um veredito sobre a licença?
+    *
+    * Sim: sem corpo JSON, sem código HTTP, 5xx, 429 e 2xx que não traz nem `valid` nem `re_enroll_required`
+    * (página de proxy). Os demais 4xx são recusa do servidor (403 de licença, 401 de assinatura) e seguem
+    * o caminho de sempre, sem graça offline.
+    */
+   public static function isCommFailure(?int $httpCode, ?array $responseData): bool {
+      if ($responseData === null || $httpCode === null || $httpCode === 0 || $httpCode === 429 || $httpCode >= 500) {
+         return true;
+      }
+      return $httpCode >= 200 && $httpCode < 300
+         && !array_key_exists('valid', $responseData)
+         && empty($responseData['re_enroll_required']);
    }
 
    /**
@@ -1362,7 +1394,10 @@ class PluginNextoolLicenseValidator {
       $schemaUpdated = false;
       $migration = new Migration(101);
 
-      if ($DB->fieldExists($table, 'version')) {
+      // Só quando o tipo está diferente: este método roda em toda sincronização, e o ALTER pede trava de
+      // metadados numa tabela lida em toda requisição.
+      $versionColumn = $DB->listFields($table)['version'] ?? null;
+      if ($versionColumn !== null && strtolower((string) ($versionColumn['Type'] ?? '')) !== 'varchar(20)') {
          $migration->addPostQuery(
             "ALTER TABLE `{$table}` MODIFY `version` varchar(20) DEFAULT NULL COMMENT 'Versão instalada do módulo'"
          );
@@ -2212,6 +2247,9 @@ class PluginNextoolLicenseValidator {
       if ($token === '') {
          return false;
       }
+      if ((string) ($values[self::OFFLINE_GRACE_DENIED_KEY] ?? '0') === '1') {
+         return false; // o último veredito do servidor foi de recusa: o token é de antes dela
+      }
       $claims = PluginNextoolEntitlementToken::verify($token, (string) ($clientId ?? ''));
       if ($claims === null) {
          return false; // expirado/invalidado -> sem graça, segue FREE
@@ -2225,6 +2263,25 @@ class PluginNextoolLicenseValidator {
       $message        = __('Direito validado offline pelo token assinado (servidor indisponível).', 'nextool');
       Toolbox::logInFile('plugin_nextool', 'LicenseValidator: graca offline aplicada via token de entitlement assinado.' . "\n");
       return true;
+   }
+
+   /** Marca, no ENTITLEMENT_CONTEXT, de que o último veredito do servidor recusou a licença. */
+   private const OFFLINE_GRACE_DENIED_KEY = 'entitlement_token_denied';
+
+   /**
+    * Liga ou desliga a graça offline conforme o último veredito. O token guardado vale cerca de 7 dias e
+    * continua no lugar (a duração dele é lida em offlineGraceSeconds()); a marca só impede que uma licença
+    * cancelada ou suspensa volte a valer no primeiro 429 ou 5xx. Grava só na mudança.
+    */
+   private static function setOfflineGraceDenied(bool $denied): void {
+      if (!class_exists('Config')) {
+         return;
+      }
+      $values = Config::getConfigurationValues(PluginNextoolEntitlementToken::ENTITLEMENT_CONTEXT, [self::OFFLINE_GRACE_DENIED_KEY]);
+      $new = $denied ? '1' : '0';
+      if ((string) ($values[self::OFFLINE_GRACE_DENIED_KEY] ?? '0') !== $new) {
+         self::persistConfig(PluginNextoolEntitlementToken::ENTITLEMENT_CONTEXT, [self::OFFLINE_GRACE_DENIED_KEY => $new], 'entitlement_token_denied');
+      }
    }
 
    /**

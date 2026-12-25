@@ -127,7 +127,8 @@ class PluginNextoolModuleSignature {
       if (!isset($keys[$kid])) {
          throw new RuntimeException(sprintf(
             __('Pacote do módulo assinado com chave não reconhecida (%s): recusado.', 'nextool'),
-            $kid
+            // texto do servidor antes de a assinatura valer: só caracteres seguros vão para a tela
+            substr((string) preg_replace('/[^A-Za-z0-9._-]/', '', $kid), 0, 64)
          ));
       }
 

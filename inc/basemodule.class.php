@@ -1357,6 +1357,25 @@ abstract class PluginNextoolBaseModule {
          return false;
       }
 
+      // Ler, mesclar e gravar numa vez só por módulo: tela, cron e cursores de sincronização gravam no mesmo
+      // JSON, e o último repunha o valor antigo das chaves do outro. Sem a trava em 5 s (ou banco sem
+      // GET_LOCK), grava assim mesmo, como antes.
+      require_once NEXTOOL_PHP_DIR . '/inc/jobdispatcher.class.php';
+      $trava = 'nxcfg_' . substr(md5((string) ($DB->dbdefault ?? '') . '|' . $this->getModuleKey()), 0, 24);
+      $travado = PluginNextoolJobDispatcher::tryLock($trava, 5) === true;
+      try {
+         return $this->mergeAndStoreConfig($config, $replace);
+      } finally {
+         if ($travado) {
+            PluginNextoolJobDispatcher::unlock($trava);
+         }
+      }
+   }
+
+   /** Corpo do saveConfig(), já sob a trava do módulo. */
+   private function mergeAndStoreConfig($config, $replace) {
+      global $DB;
+
       // Invalida os DOIS caches per-request que guardam a config deste módulo:
       // o memo local de getConfig() e a linha pré-carregada no ModuleManager.
       // Precisam cair juntos - a partir do momento em que getConfig() passou a

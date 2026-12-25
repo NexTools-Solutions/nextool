@@ -150,8 +150,8 @@ class PluginNextoolCronCatalogSync {
 
    /**
     * Falha de comunicação com o servidor: comunicação em backoff, ou resposta remota sem corpo / sem HTTP /
-    * HTTP 5xx (o mesmo critério com que o validator conta a falha de rede). 4xx não entra: é resposta do
-    * servidor (licença, assinatura), já tratada e registrada pelo validator.
+    * HTTP 5xx, ou resposta que o validator marcou como sem veredito (`comm_failure`: 429, 2xx de proxy). Os
+    * outros 4xx não entram: são resposta do servidor (licença, assinatura), já tratada pelo validator.
     *
     * @param array<string,mixed> $result retorno de PluginNextoolLicenseValidator::validateLicense()
     */
@@ -162,6 +162,9 @@ class PluginNextoolCronCatalogSync {
       }
       if ($source !== 'remote') {
          return false;
+      }
+      if (!empty($result['comm_failure'])) {
+         return true; // 429 ou 2xx sem veredito (PluginNextoolLicenseValidator::isCommFailure)
       }
       $http = $result['http_code'] ?? null;
 

@@ -65,11 +65,12 @@ header_remove('Expires');
 header_remove('Pragma');
 
 require_once NEXTOOL_PHP_DIR . '/inc/modulespath.inc.php';
+require_once NEXTOOL_PHP_DIR . '/inc/assetbundler.class.php';
 
 $suffix = '.' . $type . '.php'; // .js.php ou .css.php
 $items  = explode(',', $files);
 
-if (count($items) > 40) {
+if (count($items) > PluginNextoolAssetBundler::MAX_ITEMS) {
    http_response_code(400);
    header('Content-Type: text/plain; charset=UTF-8');
    die('Bundle excede o limite de itens.');
@@ -124,14 +125,34 @@ if (defined('NEXTOOL_BOOT_FAST_PATH_ACTIVE') && class_exists('PluginNextoolModul
 // os wrappers emitam headers próprios (os do bundle sobrescrevem por último).
 // Wrappers usam `return;` para early-exit (um `exit;` mataria o bundle - por
 // isso a convenção exit->return nos assets bundláveis, 2026-06-10).
+// Cada wrapper tem o próprio buffer: o que lança erro sai do bundle (vira um
+// comentário) e os outros módulos continuam recebendo os assets deles (#334).
+$nxBundleFailed = false;
 ob_start();
-foreach ($resolved as $asset) {
-   echo "\n/* ===== nextool bundle: {$asset['mod']}/{$asset['file']} ===== */\n";
-   include($asset['path']);
+$nxBundleLevel = ob_get_level();
+foreach ($resolved as $nxBundleAsset) {
+   echo "\n/* ===== nextool bundle: {$nxBundleAsset['mod']}/{$nxBundleAsset['file']} ===== */\n";
+   ob_start();
+   try {
+      include($nxBundleAsset['path']);
+      while (ob_get_level() > $nxBundleLevel) {
+         ob_end_flush();
+      }
+   } catch (\Throwable $nxBundleError) {
+      while (ob_get_level() > $nxBundleLevel) {
+         ob_end_clean();
+      }
+      $nxBundleFailed = true;
+      echo "/* nextool bundle: asset com erro, ignorado */";
+      // Só o diagnóstico do módulo, que agrupa repetições: este erro se repete a cada página.
+      require_once NEXTOOL_PHP_DIR . '/inc/moduleerror.class.php';
+      PluginNextoolModuleError::recordCaught($nxBundleError, 'asset', $nxBundleAsset['mod']);
+   }
    echo "\n";
 }
 
 header('Content-Type: ' . ($type === 'css' ? 'text/css' : 'application/javascript') . '; charset=UTF-8');
-header('Cache-Control: private, max-age=3600');
+// Bundle incompleto não fica no cache do navegador: a próxima página já pega o módulo corrigido.
+header('Cache-Control: ' . ($nxBundleFailed ? 'no-store' : 'private, max-age=3600'));
 ob_end_flush();
 exit;

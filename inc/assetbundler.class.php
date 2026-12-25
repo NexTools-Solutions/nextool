@@ -36,6 +36,9 @@ class PluginNextoolAssetBundler {
    /** Mínimo de assets bundláveis para valer o desvio (1 só = mantém direto). */
    private const MIN_BUNDLE = 2;
 
+   /** Máximo de assets por URL: o module_bundle.php recusa mais que isso, e collapseHooks() divide em lotes. */
+   public const MAX_ITEMS = 40;
+
    /**
     * Substitui as entradas module_assets.php dos hooks por 1 URL de bundle
     * por tipo. Chamar APÓS loadActiveModules() (todos os onInit já rodaram).
@@ -110,10 +113,13 @@ class PluginNextoolAssetBundler {
             continue; // nada (ou só 1) bundlável: mantém como está
          }
 
-         $hash = substr(md5(implode('|', $stamps)), 0, 12);
-         $keep[] = 'front/module_bundle.php?type=' . $type
-            . '&files=' . rawurlencode(implode(',', $bundleItems))
-            . '&h=' . $hash;
+         $stampChunks = array_chunk($stamps, self::MAX_ITEMS);
+         foreach (array_chunk($bundleItems, self::MAX_ITEMS) as $i => $chunk) {
+            $hash = substr(md5(implode('|', $stampChunks[$i])), 0, 12);
+            $keep[] = 'front/module_bundle.php?type=' . $type
+               . '&files=' . rawurlencode(implode(',', $chunk))
+               . '&h=' . $hash;
+         }
 
          $PLUGIN_HOOKS[$hook]['nextool'] = $keep;
       }

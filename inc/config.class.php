@@ -716,6 +716,19 @@ trait PluginNextoolConfigBody {
       return function_exists('mb_substr') ? mb_substr($plain, 0, $max) : substr($plain, 0, $max);
    }
 
+   /**
+    * Domínio deste GLPI informado ao ContainerAPI (só identificação, nunca prova). O `url_base` vem primeiro:
+    * vale também no cron e não muda conforme o endereço usado por quem fez a requisição. O $_SERVER é a
+    * reserva de quem não configurou o `url_base`.
+    */
+   public static function serverDomain(): string {
+      $domain = '';
+      if (!empty($GLOBALS['CFG_GLPI']['url_base'])) {
+         $domain = (string) (parse_url((string) $GLOBALS['CFG_GLPI']['url_base'], PHP_URL_HOST) ?: '');
+      }
+      return $domain !== '' ? $domain : (string) ($_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''));
+   }
+
    public static function getDistributionSettings() {
       $values = Config::getConfigurationValues('plugin:nextool_distribution');
       $updated = [];

@@ -605,39 +605,19 @@ $previousGlobalConfig = PluginNextoolConfig::getConfig();
 // Isso evita sobrescrever dados em ações como validate_license via nextoolSyncForm.
 // Item 6 (5.0.x): a URL da plataforma é controlada pelo servidor (campo read-only no licenciamento).
 // O form nunca altera a base_url -- ela só muda via adoptPlatformUrl no sync. Ignora endpoint_url postado.
-$endpointWasPosted = false;
 $isActiveWasPosted = array_key_exists('is_active', $_POST);
 // Salvar a configuração é ação sem bit próprio (só o super-direito): no Sincronizar, que exige
 // apenas "Sincronizar licença", um `is_active` no POST só é gravado para quem também pode salvar.
 $shouldPersistGlobal = in_array($action, ['', 'validate_license'], true)
-   && ($endpointWasPosted || $isActiveWasPosted)
+   && $isActiveWasPosted
    && ($action === '' || PluginNextoolPermissionManager::canManageAdminTabs());
 
 if ($shouldPersistGlobal) {
-   // Mantém valores atuais quando o campo não vem no POST.
-   $newIsActive = $isActiveWasPosted
-      ? ((isset($_POST['is_active']) && $_POST['is_active'] == '1') ? 1 : 0)
-      : (int) ($previousGlobalConfig['is_active'] ?? 1);
-
-   if ($endpointWasPosted) {
-      $newEndpoint = trim((string) $_POST['endpoint_url']);
-      if ($newEndpoint === '') {
-         $newEndpoint = null;
-      } elseif (!filter_var($newEndpoint, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $newEndpoint)) {
-         Session::addMessageAfterRedirect(
-            __('URL do ContainerAPI inválida. Informe uma URL válida com protocolo (https://).', 'nextool'),
-            false,
-            ERROR
-         );
-         plugin_nextool_redirect_after_action();
-      }
-   } else {
-      $newEndpoint = $previousGlobalConfig['endpoint_url'] ?? null;
-   }
+   $newIsActive = $_POST['is_active'] == '1' ? 1 : 0;
 
    $configData = [
       'is_active'    => $newIsActive,
-      'endpoint_url' => $newEndpoint,
+      'endpoint_url' => $previousGlobalConfig['endpoint_url'] ?? null,
    ];
    $success = PluginNextoolConfig::saveConfig($configData);
 
@@ -647,12 +627,6 @@ if ($shouldPersistGlobal) {
       $globalChanges['is_active'] = [
          'old' => (int) $previousGlobalConfig['is_active'],
          'new' => $newIsActive,
-      ];
-   }
-   if (($previousGlobalConfig['endpoint_url'] ?? null) !== $newEndpoint) {
-      $globalChanges['endpoint_url'] = [
-         'old' => $previousGlobalConfig['endpoint_url'] ?? null,
-         'new' => $newEndpoint,
       ];
    }
 
@@ -666,29 +640,6 @@ if ($shouldPersistGlobal) {
             : __('Erro ao salvar configurações', 'nextool'),
          'details' => $globalChanges,
       ]);
-   }
-
-   // endpoint_url é refletido na configuração de distribuição apenas quando o campo foi enviado.
-   if ($success && $endpointWasPosted) {
-      $distributionValues = Config::getConfigurationValues('plugin:nextool_distribution');
-      $currentBaseUrl = isset($distributionValues['base_url'])
-         ? trim((string) $distributionValues['base_url'])
-         : '';
-      $targetBaseUrl = $newEndpoint ?? PluginNextoolConfig::DEFAULT_CONTAINERAPI_BASE_URL;
-      if ($currentBaseUrl !== $targetBaseUrl) {
-         $distributionValues['base_url'] = $targetBaseUrl;
-         Config::setConfigurationValues('plugin:nextool_distribution', $distributionValues);
-         PluginNextoolConfigAudit::log([
-            'section' => 'distribution',
-            'action'  => 'update_base_url',
-            'result'  => 1,
-            'message' => __('URL da plataforma NexTool atualizada.', 'nextool'),
-            'details' => [
-               'old_base_url' => $currentBaseUrl,
-               'new_base_url' => $targetBaseUrl,
-            ],
-         ]);
-      }
    }
 
    // No validate_license, não poluir feedback com mensagem de "salvo".
@@ -793,7 +744,8 @@ if (isset($_POST['action']) && $_POST['action'] === 'validate_license') {
          : [];
 
       $resultHttpCode = $result['http_code'] ?? null;
-      $isCommError = $resultHttpCode !== null && ($resultHttpCode >= 400 || $resultHttpCode === 0);
+      $isCommError = !empty($result['comm_failure'])
+         || ($resultHttpCode !== null && ($resultHttpCode >= 400 || $resultHttpCode === 0));
 
       // Verificar license_status ANTES de isCommError: HTTP 403 com license_status
       // é resposta de negócio (SUSPENDED, CANCELLED), não erro de comunicação.

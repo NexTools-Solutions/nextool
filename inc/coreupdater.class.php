@@ -1255,7 +1255,8 @@ class PluginNextoolCoreUpdater {
 
       $trustedKeys = $this->getTrustedSignaturePublicKeys();
       if (!isset($trustedKeys[$keyId])) {
-         throw new RuntimeException(sprintf(__('signature_key_id não confiável: %s', 'nextool'), $keyId));
+         throw new RuntimeException(sprintf(__('signature_key_id não confiável: %s', 'nextool'),
+            substr((string) preg_replace('/[^A-Za-z0-9._-]/', '', $keyId), 0, 64)));
       }
 
       $payload = $this->buildManifestSignaturePayload($manifest);

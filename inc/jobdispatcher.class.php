@@ -552,6 +552,60 @@ class PluginNextoolJobDispatcher {
       return $linhas;
    }
 
+   /**
+    * Linha de estado sem dono: módulo desativado ou desinstalado, ou rotina que o módulo não declara mais.
+    * Módulo ativo que não carrega ou cujo getScheduledJobs() lança NÃO conta como sem dono: a rotina dele
+    * existe e está parada.
+    */
+   public static function isOrphan(string $moduleKey, string $jobKey): bool {
+      global $DB;
+      $ativo = $DB->request([
+         'SELECT' => ['module_key'],
+         'FROM'   => 'glpi_plugin_nextool_main_modules',
+         'WHERE'  => ['module_key' => $moduleKey, 'is_enabled' => 1, 'is_installed' => 1],
+         'LIMIT'  => 1,
+      ]);
+      if (count($ativo) === 0) {
+         return true;
+      }
+      try {
+         require_once NEXTOOL_PHP_DIR . '/inc/modulemanager.class.php';
+         $module = PluginNextoolModuleManager::getInstance()->getModule($moduleKey);
+         if ($module === null) {
+            return false;
+         }
+         $declarados = method_exists($module, 'getScheduledJobs') ? $module->getScheduledJobs() : [];
+      } catch (\Throwable $e) {
+         return false;
+      }
+      if (!is_array($declarados)) {
+         return false;
+      }
+      foreach ($declarados as $decl) {
+         if (is_array($decl) && (string) ($decl['key'] ?? '') === $jobKey) {
+            return false;
+         }
+      }
+      return true;
+   }
+
+   /** Módulo desativado: as falhas e a pausa não valem mais. Desinstalado ($delete): apaga o estado das rotinas. */
+   public static function forgetModule(string $moduleKey, bool $delete = false): void {
+      global $DB;
+      if (!self::tableReady()) {
+         return;
+      }
+      try {
+         if ($delete) {
+            $DB->delete(self::TABLE, ['module_key' => $moduleKey]);
+         } else {
+            $DB->update(self::TABLE, ['fails' => 0, 'paused_until' => null], ['module_key' => $moduleKey]);
+         }
+      } catch (\Throwable $e) {
+         self::warn(null, sprintf('%s: estado das rotinas não foi limpo: %s', $moduleKey, $e->getMessage()));
+      }
+   }
+
    public static function tableReady(): bool {
       global $DB;
       return isset($DB) && $DB->tableExists(self::TABLE);
@@ -589,9 +643,9 @@ class PluginNextoolJobDispatcher {
       return self::tryLock($trava) === true;
    }
 
-   /** GET_LOCK sem espera: true = pegou, false = outra conexão segura, null = o banco não respondeu. */
-   public static function tryLock(string $trava): ?bool {
-      $l = self::lockQuery(sprintf("SELECT GET_LOCK('%s', 0) AS l", $trava));
+   /** GET_LOCK, por padrão sem espera: true = pegou, false = outra conexão segura, null = o banco não respondeu. */
+   public static function tryLock(string $trava, int $espera = 0): ?bool {
+      $l = self::lockQuery(sprintf("SELECT GET_LOCK('%s', %d) AS l", $trava, $espera));
       return $l === null ? null : $l === 1;
    }
 

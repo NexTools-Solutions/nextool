@@ -275,7 +275,7 @@ class PluginNextoolDistributionClient {
          throw new RuntimeException(__('Manifesto inválido retornado pelo ContainerAPI.', 'nextool'));
       }
 
-      $downloadPath = $this->downloadPackage($downloadUrl, $moduleKey, $version);
+      $downloadPath = $this->downloadPackage($downloadUrl, $moduleKey);
       try {
          $this->verifyHash($downloadPath, $hashExpected);
          // Assinatura offline de {módulo, versão, hash do arquivo baixado} (#306): sem ela, nada é extraído.
@@ -347,13 +347,14 @@ class PluginNextoolDistributionClient {
       return $this->extractManifestData($response);
    }
 
-   private function downloadPackage(string $url, string $moduleKey, string $version): string {
+   private function downloadPackage(string $url, string $moduleKey): string {
       $tmpDir = GLPI_TMP_DIR . '/nextool_remote';
       if (!is_dir($tmpDir)) {
          mkdir($tmpDir, 0755, true);
       }
 
-      $downloadPath = $tmpDir . '/' . $moduleKey . '-' . $version . '-' . uniqid() . '.download';
+      // Sem a versão do manifesto: ela vem do servidor e só é conferida depois, com a assinatura.
+      $downloadPath = $tmpDir . '/' . $moduleKey . '-' . bin2hex(random_bytes(8)) . '.download';
 
       $headers = [];
       if ($this->clientIdentifier !== '') {
@@ -709,7 +710,7 @@ class PluginNextoolDistributionClient {
          $payload['license_key'] = $licenseConfig['license_key'];
       }
 
-      $domain = $this->getServerDomain();
+      $domain = PluginNextoolConfig::serverDomain();
       if ($domain !== '') {
          $payload['domain'] = $domain;
       }
@@ -941,26 +942,6 @@ class PluginNextoolDistributionClient {
       } else {
          PluginNextoolCommBackoff::registerSuccess($httpCode);
       }
-   }
-
-
-   /**
-    * Obtém o domínio do servidor para envio ao ContainerAPI (identificação do ambiente).
-    * Best effort: em proxies/load balancers, HTTP_HOST ou SERVER_NAME podem ser
-    * configurados ou manipulados; em setups críticos, considerar variável de ambiente.
-    *
-    * @return string
-    */
-   private function getServerDomain(): string {
-      if (!empty($_SERVER['HTTP_HOST'])) {
-         return (string) $_SERVER['HTTP_HOST'];
-      }
-
-      if (!empty($_SERVER['SERVER_NAME'])) {
-         return (string) $_SERVER['SERVER_NAME'];
-      }
-
-      return '';
    }
 
 

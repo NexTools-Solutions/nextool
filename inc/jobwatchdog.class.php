@@ -281,6 +281,10 @@ class PluginNextoolJobWatchdog {
             'FROM'  => PluginNextoolJobDispatcher::TABLE,
             'WHERE' => ['fails' => ['>=', PluginNextoolJobDispatcher::MAX_FAILS]],
          ]) as $row) {
+            // Módulo desativado ou rotina retirada: a linha não muda mais e o aviso se repetiria para sempre.
+            if (PluginNextoolJobDispatcher::isOrphan((string) $row['module_key'], (string) $row['job_key'])) {
+               continue;
+            }
             $rotina = $row['module_key'] . '/' . $row['job_key'];
             $chave = self::SRC_JOB_PAUSED . ':' . $rotina;
             $abertos[$chave] = [
@@ -757,6 +761,12 @@ JS;
       };
       if ($titulo === '') {
          return;
+      }
+      if ($fonte === self::SRC_JOB_PAUSED) {
+         [$modulo, $rotina] = explode('/', $alvo, 2) + [1 => ''];
+         if (PluginNextoolJobDispatcher::isOrphan($modulo, $rotina)) {
+            $titulo = sprintf(__('Rotina %s não está mais em uso', 'nextool'), $alvo);
+         }
       }
       self::publish([
          'source_key'   => $fonte,
